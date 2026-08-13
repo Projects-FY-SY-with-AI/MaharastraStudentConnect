@@ -1,0 +1,6 @@
+{
+  "name": "Maharashtra Student Connect",
+  "description": "One Profile. Every Opportunity. Centralized platform for Maharashtra students for scholarships, colleges, opportunities, skills, and careers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Graduation Cap Base & Diamond Top -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,32 L86,46 L54,60 L22,46 Z" />
+    <path
+        android:fillColor="#FFFF9933"
+        android:pathData="M34,53.5 L34,68 C34,75 74,75 74,68 L74,53.5 L54,62 Z" />
+    <!-- Tassel -->
+    <path
+        android:fillColor="#FF38BDF8"
+        android:pathData="M27,48.5 L25,65 L21,65 L23,48.5 Z" />
+    <path
+        android:fillColor="#FF38BDF8"
+        android:pathData="M23,65 C21,65 19,67 21,70 C23,73 27,73 29,70 C31,67 29,65 27,65 Z" />
+</vector>
