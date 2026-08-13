@@ -30,3 +30,12 @@ val BorderLight = Color(0xFF1E293B)
 val BorderDark = Color(0xFF1E293B)
 val BorderHighlight = Color(0xFF334155)
 
+// Aliases for unified UI components
+val SaffronPrimary = AccentSaffron
+val EmeraldGreen = AccentGreen
+val VerifiedGreen = AccentGreen
+val DarkSurfaceColor = SophisticatedDarkCard
+val DarkBorderColor = BorderDark
+val TextWhite = TextPrimaryDark
+val LightGrayText = TextSecondaryDark
+

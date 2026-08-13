@@ -31,10 +31,11 @@ ON CONFLICT (id) DO UPDATE SET
 -- ------------------------------------------------------------------------------
 -- 2. Storage Objects Row Level Security (RLS) Policies
 -- ------------------------------------------------------------------------------
--- Enable RLS on storage.objects
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+-- Note: RLS is already enabled on storage.objects by default in Supabase.
+-- Do NOT call `ALTER TABLE storage.objects` as storage.objects is owned by `supabase_storage_admin`.
 
 -- Policy 1: Students can READ their own documents from storage
+DROP POLICY IF EXISTS "Student Document Storage Read Policy" ON storage.objects;
 CREATE POLICY "Student Document Storage Read Policy"
 ON storage.objects FOR SELECT
 USING (
@@ -44,6 +45,7 @@ USING (
 );
 
 -- Policy 2: Students can UPLOAD their own documents to storage
+DROP POLICY IF EXISTS "Student Document Storage Insert Policy" ON storage.objects;
 CREATE POLICY "Student Document Storage Insert Policy"
 ON storage.objects FOR INSERT
 WITH CHECK (
@@ -53,6 +55,7 @@ WITH CHECK (
 );
 
 -- Policy 3: Students can UPDATE/REPLACE their own documents in storage
+DROP POLICY IF EXISTS "Student Document Storage Update Policy" ON storage.objects;
 CREATE POLICY "Student Document Storage Update Policy"
 ON storage.objects FOR UPDATE
 USING (
@@ -62,6 +65,7 @@ USING (
 );
 
 -- Policy 4: Students can DELETE their own documents from storage
+DROP POLICY IF EXISTS "Student Document Storage Delete Policy" ON storage.objects;
 CREATE POLICY "Student Document Storage Delete Policy"
 ON storage.objects FOR DELETE
 USING (
@@ -74,10 +78,11 @@ USING (
 -- 3. Metadata PostgreSQL Table (public.student_documents)
 -- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.student_documents (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    student_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
     document_type TEXT NOT NULL, -- DOMICILE, INCOME, CASTE, CASTE_VALIDITY, EWS, AADHAAR_NPCI, BONAFIDE, FEE_RECEIPT, MARKSHEET_10, MARKSHEET_12, MARKSHEET_DIPLOMA, MARKSHEET_DEGREE, OTHER
-    display_name TEXT NOT NULL,
+    display_name TEXT DEFAULT 'Student Document',
     storage_path TEXT,
     mime_type TEXT DEFAULT 'application/pdf',
     file_size_bytes BIGINT DEFAULT 0,
@@ -89,32 +94,55 @@ CREATE TABLE IF NOT EXISTS public.student_documents (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Index for instant lookup by user_id and document_type
-CREATE INDEX IF NOT EXISTS idx_student_docs_user_type ON public.student_documents(user_id, document_type);
+-- Ensure all required columns exist if public.student_documents was pre-created by initial schema
+ALTER TABLE public.student_documents ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE;
+ALTER TABLE public.student_documents ADD COLUMN IF NOT EXISTS student_id UUID REFERENCES auth.users(id) ON DELETE CASCADE;
+ALTER TABLE public.student_documents ADD COLUMN IF NOT EXISTS display_name TEXT DEFAULT 'Student Document';
+ALTER TABLE public.student_documents ADD COLUMN IF NOT EXISTS storage_path TEXT;
+ALTER TABLE public.student_documents ADD COLUMN IF NOT EXISTS mime_type TEXT DEFAULT 'application/pdf';
+ALTER TABLE public.student_documents ADD COLUMN IF NOT EXISTS file_size_bytes BIGINT DEFAULT 0;
+ALTER TABLE public.student_documents ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'UPLOADED';
+ALTER TABLE public.student_documents ADD COLUMN IF NOT EXISTS verification_status TEXT DEFAULT 'PENDING';
+ALTER TABLE public.student_documents ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+ALTER TABLE public.student_documents ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE public.student_documents ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- Backfill user_id and student_id to remain in sync
+UPDATE public.student_documents SET user_id = student_id WHERE user_id IS NULL AND student_id IS NOT NULL;
+UPDATE public.student_documents SET student_id = user_id WHERE student_id IS NULL AND user_id IS NOT NULL;
+
+-- Index for instant lookup by user_id / student_id and document_type
+CREATE INDEX IF NOT EXISTS idx_student_docs_user_type ON public.student_documents(COALESCE(user_id, student_id), document_type);
 
 -- ------------------------------------------------------------------------------
 -- 4. Metadata Row Level Security (RLS) Policies
 -- ------------------------------------------------------------------------------
 ALTER TABLE public.student_documents ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Students can manage their own documents" ON public.student_documents;
+DROP POLICY IF EXISTS "Students can SELECT their own document metadata" ON public.student_documents;
 CREATE POLICY "Students can SELECT their own document metadata"
 ON public.student_documents FOR SELECT
-USING (auth.uid() = user_id);
+USING (auth.uid() = COALESCE(user_id, student_id));
 
+DROP POLICY IF EXISTS "Students can INSERT their own document metadata" ON public.student_documents;
 CREATE POLICY "Students can INSERT their own document metadata"
 ON public.student_documents FOR INSERT
-WITH CHECK (auth.uid() = user_id);
+WITH CHECK (auth.uid() = COALESCE(user_id, student_id));
 
+DROP POLICY IF EXISTS "Students can UPDATE their own document metadata" ON public.student_documents;
 CREATE POLICY "Students can UPDATE their own document metadata"
 ON public.student_documents FOR UPDATE
-USING (auth.uid() = user_id);
+USING (auth.uid() = COALESCE(user_id, student_id));
 
+DROP POLICY IF EXISTS "Students can DELETE their own document metadata" ON public.student_documents;
 CREATE POLICY "Students can DELETE their own document metadata"
 ON public.student_documents FOR DELETE
-USING (auth.uid() = user_id);
+USING (auth.uid() = COALESCE(user_id, student_id));
 
 -- Role-Prepared Policy Placeholders for Admin/Moderator Audit Access (Non-student read-only)
 -- Note: Does NOT weaken student isolation.
+DROP POLICY IF EXISTS "Moderators Audit Read Access" ON public.student_documents;
 CREATE POLICY "Moderators Audit Read Access"
 ON public.student_documents FOR SELECT
 USING (

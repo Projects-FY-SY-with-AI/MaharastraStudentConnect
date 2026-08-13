@@ -144,18 +144,23 @@ ALTER TABLE public.student_notices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.student_notification_preferences ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies: Public read access to verified notices and scholarship live status
+DROP POLICY IF EXISTS "Public Read Access to Data Sources" ON public.data_sources;
 CREATE POLICY "Public Read Access to Data Sources" ON public.data_sources
     FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Public Read Access to College Sources" ON public.college_sources;
 CREATE POLICY "Public Read Access to College Sources" ON public.college_sources
     FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Public Read Access to Scholarship Live Status" ON public.scholarship_live_status;
 CREATE POLICY "Public Read Access to Scholarship Live Status" ON public.scholarship_live_status
     FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Public Read Access to Student Notices" ON public.student_notices;
 CREATE POLICY "Public Read Access to Student Notices" ON public.student_notices
     FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Users Manage Own Notification Preferences" ON public.student_notification_preferences;
 CREATE POLICY "Users Manage Own Notification Preferences" ON public.student_notification_preferences
     FOR ALL USING (auth.uid() = user_id)
     WITH CHECK (auth.uid() = user_id);

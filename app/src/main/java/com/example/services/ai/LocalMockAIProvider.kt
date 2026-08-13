@@ -8,6 +8,42 @@ class LocalMockAIProvider : AIProvider {
     override suspend fun generateResponse(request: AIRequest): AIResponse {
         val q = request.prompt.lowercase()
         val text = when {
+            q.contains("search") || q.contains("cybersecurity") || q.contains("find") || q.contains("internship") -> {
+                "🔍 UNIFIED SEARCH RESULTS (4 verified sources matched):\n\n" +
+                        "1. 🛡️ QuickHeal Security Labs — Cybersecurity Analyst Intern\n" +
+                        "   • Location: Pune (Hybrid) | Stipend: ₹15,000/Mo\n" +
+                        "   • Source: QuickHeal University Relations Portal (VERIFIED • Live 10m ago)\n\n" +
+                        "2. 🌸 Lila Poonawalla Foundation — Trust Grant for Women\n" +
+                        "   • Benefit: ₹60,000/Yr + Skill Mentorship\n" +
+                        "   • Source: LPF Official Trust Registry (VERIFIED • Recent)\n\n" +
+                        "3. 💻 Persistent Systems — Junior Python & API Trainee\n" +
+                        "   • Location: Pune (Hybrid) | Stipend: ₹12,500/Mo\n" +
+                        "   • Source: Persistent Kiran Internship Portal (VERIFIED • Today)\n\n" +
+                        "4. 🎓 COEP Tech University — B.Tech Cybersecurity & Networking\n" +
+                        "   • Duration: 4 Years | Degree: B.Tech\n" +
+                        "   • Source: COEP Admissions Portal (VERIFIED • Live)"
+            }
+            q.contains("today") || q.contains("attention") || q.contains("do now") -> {
+                "🔴 URGENT ACTIONS FOR TODAY (13 Aug 2026):\n" +
+                        "1. SPPU Semester II B.Sc CS Practical Exam Timetable (Submit Seat Choice by 25 Aug)\n" +
+                        "2. MahaDBT Aadhaar Bank Seeding Verification (Ensure NPCI mapping to prevent grant delay)\n" +
+                        "3. AWS Cloud Practitioner Student Voucher (Apply by 22 Aug for 100% discount)\n\n" +
+                        "Source: Verified SPPU Exam Cell & MahaDBT Portal"
+            }
+            q.contains("deadline") || q.contains("due") -> {
+                "⏰ UPCOMING DEADLINES THIS WEEK:\n" +
+                        "• 15 Aug: Dr. Panjabrao Deshmukh Hostel Grant Phase II\n" +
+                        "• 22 Aug: AWS Student Cloud Certification Registration\n" +
+                        "• 25 Aug: Maharashtra Cybersecurity Innovation Hackathon 2026\n" +
+                        "• 30 Aug: CM Youth Skill Fellowship (₹10,000/mo stipend)\n\n" +
+                        "All deadlines cross-verified with Maharashtra Education Data Registry."
+            }
+            q.contains("improvement") || q.contains("profile") -> {
+                "🎓 RECOMMENDED PROFILE IMPROVEMENTS:\n" +
+                        "1. Upload Income Verification Certificate (< ₹2.5 Lakhs) -> Unlocks 3 EWS schemes\n" +
+                        "2. Add 2 technical skills (e.g., Docker, SQL) -> Boosts internship match fit by +15%\n" +
+                        "3. Confirm Semester 2 enrolment details -> Enables automatic college notice filtering"
+            }
             q.contains("scholarship") || q.contains("ebc") || q.contains("mahadbt") -> {
                 "Based on Maharashtra Student Connect criteria, top schemes matching your category include:\n" +
                         "1. Rajarshi Chhatrapati Shahu Maharaj EBC Scheme (50% tuition waiver for EWS/General <8L income)\n" +
