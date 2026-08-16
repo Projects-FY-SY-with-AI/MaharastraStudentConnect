@@ -1,11 +1,37 @@
 package com.example.services.ai
 
+import com.example.data.models.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+
 class LocalMockAIProvider : AIProvider {
     override val name: String = "Local Rule-Based AI Engine"
 
     override suspend fun isAvailable(): Boolean = true
 
-    override suspend fun generateResponse(request: AIRequest): AIResponse {
+    override fun capabilities(): AiCapabilities {
+        return AiCapabilities(
+            supportsStreaming = true,
+            supportsFunctionCalling = false,
+            supportsVision = false,
+            supportsJsonOutput = true,
+            contextWindowTokens = 32000,
+            supportedTaskTypes = AiTaskType.values().toList()
+        )
+    }
+
+    override suspend fun healthCheck(): ProviderHealth {
+        return ProviderHealth(
+            providerName = name,
+            isAvailable = true,
+            latencyMs = 5,
+            message = "Always Available (Offline/Fallback Mode)"
+        )
+    }
+
+    override suspend fun generate(request: AiRequest): com.example.data.models.AiResponse {
         val q = request.prompt.lowercase()
         val text = when {
             q.contains("search") || q.contains("cybersecurity") || q.contains("find") || q.contains("internship") -> {
@@ -78,10 +104,23 @@ class LocalMockAIProvider : AIProvider {
             }
         }
 
-        return AIResponse(
+        return com.example.data.models.AiResponse(
             text = text,
             providerName = name,
-            isFallback = true
+            modelName = "offline-rule-v1",
+            isFallback = true,
+            taskType = request.taskType
         )
     }
+
+    override suspend fun stream(request: AiRequest): Flow<AiStreamEvent> = flow {
+        val resp = generate(request)
+        val words = resp.text.split(" ")
+        for (chunk in words.chunked(3)) {
+            emit(AiStreamEvent.Token(chunk.joinToString(" ") + " "))
+            kotlinx.coroutines.delay(15)
+        }
+        emit(AiStreamEvent.Completed(resp))
+    }.flowOn(Dispatchers.IO)
 }
+

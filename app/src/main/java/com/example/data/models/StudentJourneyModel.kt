@@ -12,6 +12,7 @@ enum class ApplicationJourneyStatus(val label: String, val badgeColorHex: String
     SUBMITTED("Submitted", "#00838F"),
     UNDER_REVIEW("Under Review", "#1565C0"),
     DOCUMENT_VERIFICATION("Document Verification", "#6A1B9A"),
+    SHORTLISTED("Shortlisted", "#7B1FA2"),
     INTERVIEW("Interview", "#C2185B"),
     WAITLISTED("Waitlisted", "#D84315"),
     SELECTED("Selected", "#2E7D32"),

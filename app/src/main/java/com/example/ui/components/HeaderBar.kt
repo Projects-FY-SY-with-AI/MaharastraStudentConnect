@@ -33,7 +33,8 @@ fun HeaderBar(
     onNotificationClick: () -> Unit,
     onThemeToggle: () -> Unit,
     onProfileClick: () -> Unit,
-    onMenuToggle: () -> Unit
+    onMenuToggle: () -> Unit,
+    onRoleSwitchClick: (() -> Unit)? = null
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -175,6 +176,19 @@ fun HeaderBar(
                         contentDescription = "Toggle Theme",
                         tint = MaterialTheme.colorScheme.onSurface
                     )
+                }
+
+                if (onRoleSwitchClick != null) {
+                    IconButton(
+                        onClick = onRoleSwitchClick,
+                        modifier = Modifier.testTag("header_role_switcher_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.SwitchAccount,
+                            contentDescription = "Switch Role Mode",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
 
                 // Avatar

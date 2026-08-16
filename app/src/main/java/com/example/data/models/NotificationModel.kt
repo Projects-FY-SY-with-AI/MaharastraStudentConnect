@@ -18,4 +18,7 @@ data class NotificationItem(
     val userId: String = "usr_default",
     val type: NotificationType = NotificationType.SYSTEM_ALERT,
     val actionUrl: String? = null
-)
+) {
+    val isUrgent: Boolean get() = type == NotificationType.SCHOLARSHIP_DEADLINE || category.contains("Urgent", ignoreCase = true)
+    val date: String get() = timeAgo
+}

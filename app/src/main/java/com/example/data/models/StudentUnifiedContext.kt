@@ -1,42 +1,37 @@
 package com.example.data.models
 
 data class StudentPreferenceSignals(
-    val categoryInterestScores: Map<String, Int> = mapOf(
-        "Cybersecurity" to 20,
-        "Scholarship" to 15,
-        "Cloud Computing" to 10,
-        "Programming" to 8
-    ),
+    val categoryInterestScores: Map<String, Int> = emptyMap(),
     val dismissedItemIds: Set<String> = emptySet(),
     val appliedItemIds: Set<String> = emptySet(),
-    val savedItemIds: Set<String> = setOf("sch_1", "sch_3", "opp_1"),
+    val savedItemIds: Set<String> = emptySet(),
     val customNotes: String = ""
 )
 
 data class StudentUnifiedContext(
-    val studentId: String = "MSC-2026-8892",
-    val name: String = "Rohan Patil",
-    val age: Int = 21,
-    val gender: String = "Male",
-    val category: String = "EWS",
-    val familyIncomeRange: String = "₹1.5 Lakh - ₹2.5 Lakh",
+    val studentId: String = "",
+    val name: String = "",
+    val age: Int = 18,
+    val gender: String = "Not Specified",
+    val category: String = "General",
+    val familyIncomeRange: String = "Not Specified",
     val disabilityStatus: String = "No",
     val minorityStatus: String = "No",
-    val collegeName: String = "College of Engineering Pune (COEP Tech)",
-    val universityName: String = "Savitribai Phule Pune University (SPPU)",
-    val courseName: String = "B.Sc. Computer Science",
-    val departmentName: String = "Department of Computer Science & Engineering",
-    val semester: Int = 2,
-    val academicYear: String = "2026-2027",
+    val collegeName: String = "",
+    val universityName: String = "",
+    val courseName: String = "",
+    val departmentName: String = "",
+    val semester: Int = 1,
+    val academicYear: String = "",
     val state: String = "Maharashtra",
-    val district: String = "Pune",
-    val taluka: String = "Haveli",
-    val localArea: String = "Shivajinagar, Pune",
-    val skills: List<String> = listOf("C Programming", "Python", "Linux Administration", "Cybersecurity Basics", "Networking Fundamentals", "SQL"),
-    val interests: List<String> = listOf("Cybersecurity", "Cloud Computing", "Earn & Learn Work", "Competitive Programming"),
-    val careerGoals: List<String> = listOf("Cybersecurity Analyst", "Cloud Security Engineer", "System Administrator"),
+    val district: String = "",
+    val taluka: String = "",
+    val localArea: String = "",
+    val skills: List<String> = emptyList(),
+    val interests: List<String> = emptyList(),
+    val careerGoals: List<String> = emptyList(),
     val preferenceSignals: StudentPreferenceSignals = StudentPreferenceSignals(),
-    val profileStrengthScore: Int = 82
+    val profileStrengthScore: Int = 0
 )
 
 object StudentContextAggregator {

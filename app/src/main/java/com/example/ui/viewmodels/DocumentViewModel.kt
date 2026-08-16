@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.models.DocumentCategory
 import com.example.data.models.DocumentType
 import com.example.data.models.StudentDocument
 import com.example.data.repository.DocumentRepository
@@ -13,6 +14,7 @@ import com.example.services.storage.DocumentStorageService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface DocumentUploadState {
@@ -42,6 +44,12 @@ sealed interface DocumentUploadState {
     ) : DocumentUploadState
 }
 
+enum class DocumentSortOption(val title: String) {
+    NAME_ASC("Name (A-Z)"),
+    DATE_DESC("Newest First"),
+    SIZE_DESC("Largest First")
+}
+
 class DocumentViewModel(
     private val repository: DocumentRepository = DocumentRepository.instance,
     private val storageService: DocumentStorageService = DocumentStorageService()
@@ -55,6 +63,27 @@ class DocumentViewModel(
     private val _viewingUrl = MutableStateFlow<String?>(null)
     val viewingUrl: StateFlow<String?> = _viewingUrl.asStateFlow()
 
+    private val _selectedCategory = MutableStateFlow<DocumentCategory?>(null)
+    val selectedCategory: StateFlow<DocumentCategory?> = _selectedCategory.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _sortOption = MutableStateFlow(DocumentSortOption.DATE_DESC)
+    val sortOption: StateFlow<DocumentSortOption> = _sortOption.asStateFlow()
+
+    fun setSelectedCategory(category: DocumentCategory?) {
+        _selectedCategory.value = category
+    }
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun setSortOption(sort: DocumentSortOption) {
+        _sortOption.value = sort
+    }
+
     fun onFileSelected(
         context: Context,
         uri: Uri,
@@ -67,7 +96,8 @@ class DocumentViewModel(
         val validation = DocumentValidator.validateDocument(
             sizeBytes = metadata.fileSizeBytes,
             mimeType = metadata.mimeType,
-            fileName = metadata.fileName
+            fileName = metadata.fileName,
+            maxAllowedBytes = docType.maxSizeBytes
         )
 
         if (validation is DocumentValidationResult.Invalid) {

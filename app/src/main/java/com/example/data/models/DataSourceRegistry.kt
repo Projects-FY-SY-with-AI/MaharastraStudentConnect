@@ -44,10 +44,10 @@ data class DataSourceRegistryEntry(
 )
 
 /**
- * Generic External Data Connector contract.
- * All source connectors implement this interface.
+ * Generic Legacy Data Connector contract.
+ * Source connectors implement this interface.
  */
-interface ExternalDataConnector {
+interface LegacyDataIngestionConnector {
     fun getSourceInformation(): DataSourceRegistryEntry
     suspend fun fetchRawData(query: String? = null): String
     suspend fun validate(rawData: String): Boolean

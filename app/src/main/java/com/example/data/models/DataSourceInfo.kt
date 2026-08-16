@@ -14,9 +14,11 @@ enum class SourceType {
 enum class SourceVerificationStatus {
     VERIFIED,
     LIKELY_VERIFIED,
+    PARTIALLY_VERIFIED,
     PENDING,
     STALE,
     UNVERIFIED,
+    FLAGGED,
     FAILED
 }
 

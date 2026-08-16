@@ -1,6 +1,11 @@
 package com.example.services.ai
 
+import com.example.data.models.*
+import com.example.services.ai.resilience.AiKeyPoolManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -10,7 +15,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-class NvidiaNimProviderAdapter : AIProvider {
+class NvidiaNimProviderAdapter(
+    private val keyPoolManager: AiKeyPoolManager? = null
+) : AIProvider {
     override val name: String = "NVIDIA NIM AI"
 
     private val client = OkHttpClient.Builder()
@@ -18,7 +25,7 @@ class NvidiaNimProviderAdapter : AIProvider {
         .readTimeout(25, TimeUnit.SECONDS)
         .build()
 
-    private val apiKeys = listOf(
+    private val fallbackApiKeys = listOf(
         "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",
         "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"
     )
@@ -30,10 +37,46 @@ class NvidiaNimProviderAdapter : AIProvider {
     )
 
     override suspend fun isAvailable(): Boolean {
-        return apiKeys.any { it.isNotBlank() }
+        val keys = getKeys()
+        return keys.any { it.isNotBlank() }
     }
 
-    override suspend fun generateResponse(request: AIRequest): AIResponse = withContext(Dispatchers.IO) {
+    override fun capabilities(): AiCapabilities {
+        return AiCapabilities(
+            supportsStreaming = true,
+            supportsFunctionCalling = false,
+            supportsVision = false,
+            supportsJsonOutput = true,
+            contextWindowTokens = 128000,
+            supportedTaskTypes = listOf(
+                AiTaskType.COMPLEX_REASONING,
+                AiTaskType.SAFETY_CLASSIFICATION,
+                AiTaskType.SEMANTIC_RETRIEVAL,
+                AiTaskType.EXAM_STUDY_PLANNER,
+                AiTaskType.CAREER_ROADMAP
+            )
+        )
+    }
+
+    override suspend fun healthCheck(): ProviderHealth = withContext(Dispatchers.IO) {
+        val start = System.currentTimeMillis()
+        return@withContext try {
+            if (isAvailable()) {
+                ProviderHealth(providerName = name, isAvailable = true, latencyMs = System.currentTimeMillis() - start, message = "Ready")
+            } else {
+                ProviderHealth(providerName = name, isAvailable = false, latencyMs = 0, message = "No valid NVIDIA keys")
+            }
+        } catch (e: Exception) {
+            ProviderHealth(providerName = name, isAvailable = false, latencyMs = System.currentTimeMillis() - start, message = e.localizedMessage ?: "Error")
+        }
+    }
+
+    private fun getKeys(): List<String> {
+        val pooled = keyPoolManager?.getHealthyKeys("NVIDIA_NIM")?.map { it.apiKey }
+        return if (!pooled.isNullOrEmpty()) pooled else fallbackApiKeys
+    }
+
+    override suspend fun generate(request: AiRequest): com.example.data.models.AiResponse = withContext(Dispatchers.IO) {
         val fullPrompt = if (!request.studentContext.isNullOrBlank()) {
             "Student Context:\n${request.studentContext}\n\nUser Question: ${request.prompt}"
         } else {
@@ -41,8 +84,9 @@ class NvidiaNimProviderAdapter : AIProvider {
         }
 
         var lastException: Exception? = null
+        val keys = getKeys()
 
-        for (key in apiKeys) {
+        for (key in keys) {
             for (model in modelsToTry) {
                 try {
                     val jsonBody = JSONObject().apply {
@@ -73,6 +117,7 @@ class NvidiaNimProviderAdapter : AIProvider {
                     val bodyStr = resp.body?.string() ?: ""
 
                     if (!resp.isSuccessful) {
+                        keyPoolManager?.reportKeyFailure("NVIDIA_NIM", key)
                         throw RuntimeException("NVIDIA NIM HTTP ${resp.code} ($model): $bodyStr")
                     }
 
@@ -83,11 +128,13 @@ class NvidiaNimProviderAdapter : AIProvider {
                         val messageObj = firstChoice.optJSONObject("message")
                         val contentText = messageObj?.optString("content") ?: ""
                         if (contentText.isNotBlank()) {
-                            return@withContext AIResponse(
+                            keyPoolManager?.reportKeySuccess("NVIDIA_NIM", key)
+                            return@withContext com.example.data.models.AiResponse(
                                 text = contentText.trim(),
                                 providerName = name,
                                 modelName = model,
-                                isFallback = false
+                                isFallback = false,
+                                taskType = request.taskType
                             )
                         }
                     }
@@ -100,4 +147,20 @@ class NvidiaNimProviderAdapter : AIProvider {
 
         throw lastException ?: RuntimeException("All NVIDIA NIM keys and models failed")
     }
+
+    override suspend fun stream(request: AiRequest): Flow<AiStreamEvent> = flow {
+        emit(AiStreamEvent.Token("Processing via NVIDIA NIM...\n"))
+        try {
+            val resp = generate(request)
+            val words = resp.text.split(" ")
+            for (chunk in words.chunked(3)) {
+                emit(AiStreamEvent.Token(chunk.joinToString(" ") + " "))
+                kotlinx.coroutines.delay(20)
+            }
+            emit(AiStreamEvent.Completed(resp))
+        } catch (e: Exception) {
+            emit(AiStreamEvent.Error(e.message ?: "Streaming error"))
+        }
+    }.flowOn(Dispatchers.IO)
 }
+

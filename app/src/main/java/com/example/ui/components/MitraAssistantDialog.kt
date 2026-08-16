@@ -278,7 +278,7 @@ fun MitraAssistantDialog(
 
 @Composable
 private fun ChatBubble(message: ChatMessage) {
-    val isAi = message.sender == "Mitra AI"
+    val isAi = message.sender.startsWith("Mitra AI") || !message.sender.equals("Student", ignoreCase = true)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isAi) Arrangement.Start else Arrangement.End
@@ -286,7 +286,7 @@ private fun ChatBubble(message: ChatMessage) {
         if (isAi) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
                     .background(PrimaryBlue),
                 contentAlignment = Alignment.Center
@@ -295,7 +295,7 @@ private fun ChatBubble(message: ChatMessage) {
                     imageVector = Icons.Default.AutoAwesome,
                     contentDescription = null,
                     tint = AccentSaffron,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
@@ -308,24 +308,86 @@ private fun ChatBubble(message: ChatMessage) {
                 bottomStart = if (isAi) 4.dp else 16.dp,
                 bottomEnd = if (isAi) 16.dp else 4.dp
             ),
-            color = if (isAi) MaterialTheme.colorScheme.surfaceVariant else PrimaryBlue,
-            tonalElevation = 2.dp,
-            modifier = Modifier.widthIn(max = 280.dp)
+            color = if (isAi) MaterialTheme.colorScheme.surfaceContainerHigh else PrimaryBlue,
+            tonalElevation = if (isAi) 3.dp else 1.dp,
+            border = if (isAi) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)) else null,
+            modifier = Modifier.widthIn(max = 300.dp)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Text(
-                    text = message.sender,
+                    text = if (isAi) "Mitra AI" else "You",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isAi) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.8f)
+                        color = if (isAi) PrimaryBlue else Color.White.copy(alpha = 0.85f)
                     )
                 )
+                Spacer(modifier = Modifier.height(4.dp))
+                
+                FormattedMarkdownText(
+                    rawText = message.text,
+                    isAi = isAi
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormattedMarkdownText(rawText: String, isAi: Boolean) {
+    val textColor = if (isAi) MaterialTheme.colorScheme.onSurface else Color.White
+
+    // Split text into paragraphs/lines and format cleanly
+    val lines = remember(rawText) { rawText.lines() }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        lines.forEach { line ->
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) {
                 Spacer(modifier = Modifier.height(2.dp))
+            } else if (trimmed.startsWith("### ") || trimmed.startsWith("## ") || trimmed.startsWith("# ")) {
+                val headerText = trimmed.removePrefix("### ").removePrefix("## ").removePrefix("# ").replace("**", "")
                 Text(
-                    text = message.text,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                    color = if (isAi) MaterialTheme.colorScheme.onSurfaceVariant else Color.White
+                    text = headerText,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = if (isAi) PrimaryBlue else Color.White
+                    ),
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                )
+            } else if (trimmed.startsWith("* ") || trimmed.startsWith("- ") || trimmed.startsWith("• ")) {
+                val bulletContent = trimmed.substring(2).trim().replace("**", "")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text(
+                        text = "• ",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = if (isAi) PrimaryBlue else Color.White
+                        )
+                    )
+                    Text(
+                        text = bulletContent,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = textColor
+                        )
+                    )
+                }
+            } else {
+                // Regular line with clean bold replacement
+                val cleanedText = trimmed.replace("**", "")
+                Text(
+                    text = cleanedText,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = textColor
+                    )
                 )
             }
         }

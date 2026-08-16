@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Maharashtra Student Connect"
+rootProject.name = "MSC"
 
 include(":app")

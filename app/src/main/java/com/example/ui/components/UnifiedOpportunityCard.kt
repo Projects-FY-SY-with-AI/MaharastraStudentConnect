@@ -30,7 +30,8 @@ fun UnifiedOpportunityCard(
     opportunity: UnifiedOpportunity,
     onSelectDetail: () -> Unit,
     onSelectWhyRecommended: () -> Unit,
-    onToggleSave: () -> Unit
+    onToggleSave: () -> Unit,
+    onOpenSourceTransparency: () -> Unit = {}
 ) {
     val isSaved = opportunity.lifecycleState == OpportunityLifecycleState.SAVED
 
@@ -145,22 +146,45 @@ fun UnifiedOpportunityCard(
 
             // Source & Verification Badge
             Row(
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onOpenSourceTransparency() }
+                    .padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    Icons.Default.Verified,
-                    contentDescription = "Verified Source",
-                    tint = AccentGreen,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "${opportunity.source} • ${opportunity.sourceAuthority}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        Icons.Default.Verified,
+                        contentDescription = "Verified Source",
+                        tint = AccentGreen,
+                        modifier = Modifier.size(14.dp)
                     )
-                )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${opportunity.source} • ${opportunity.provenance.trustLevel.title}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                ) {
+                    Text(
+                        text = opportunity.provenance.freshnessStatus.label,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
             }
 
             // Description Snippet
@@ -254,6 +278,7 @@ fun getTypeEmoji(type: OpportunityType): String {
         OpportunityType.COLLEGE_NOTICE -> "📢"
         OpportunityType.EXAM_NOTICE -> "📝"
         OpportunityType.PLACEMENT -> "💼"
+        OpportunityType.JOB -> "💼"
         OpportunityType.INTERNSHIP -> "🤝"
         OpportunityType.EARN_AND_LEARN -> "💰"
         OpportunityType.PART_TIME_JOB -> "⏱️"
@@ -273,6 +298,7 @@ fun getTypeLabel(type: OpportunityType): String {
         OpportunityType.COLLEGE_NOTICE -> "College Notice"
         OpportunityType.EXAM_NOTICE -> "Exam Schedule"
         OpportunityType.PLACEMENT -> "Placement Drive"
+        OpportunityType.JOB -> "Full-Time Job"
         OpportunityType.INTERNSHIP -> "Internship"
         OpportunityType.EARN_AND_LEARN -> "Earn & Learn"
         OpportunityType.PART_TIME_JOB -> "Part-Time Job"

@@ -16,7 +16,7 @@ data class IngestionResult(
 
 class DataIngestionOrchestrator {
 
-    private val registeredConnectors = mutableMapOf<String, ExternalDataConnector>()
+    private val registeredConnectors = mutableMapOf<String, LegacyDataIngestionConnector>()
     private val versionStore = mutableMapOf<String, DataVersion>() // key: entityId
 
     init {
@@ -140,7 +140,7 @@ class DataIngestionOrchestrator {
 }
 
 // Concrete Connector Implementations for Phase 7
-class MahaDbtIngestionConnector : ExternalDataConnector {
+class MahaDbtIngestionConnector : LegacyDataIngestionConnector {
     override fun getSourceInformation() = DataSourceRegistryCatalog.OFFICIAL_SOURCES[0]
     override suspend fun fetchRawData(query: String?) = """[{"id":"sch_1","title":"Rajarshi Chhatrapati Shahu Maharaj Tuition Fee Waiver","income_cap":800000,"category":"OBC/EWS","deadline":"2026-09-30"}]"""
     override suspend fun validate(rawData: String) = rawData.isNotBlank() && rawData.startsWith("[")
@@ -164,7 +164,7 @@ class MahaDbtIngestionConnector : ExternalDataConnector {
     override fun handleFailure(error: Throwable) = SourceHealthState.DEGRADED
 }
 
-class UniversityNoticeIngestionConnector : ExternalDataConnector {
+class UniversityNoticeIngestionConnector : LegacyDataIngestionConnector {
     override fun getSourceInformation() = DataSourceRegistryCatalog.OFFICIAL_SOURCES[1]
     override suspend fun fetchRawData(query: String?) = """[{"id":"not_sppu_101","title":"SPPU Practical Exam Seat Allotment Schedule","deadline":"2026-08-25"}]"""
     override suspend fun validate(rawData: String) = rawData.isNotBlank()
@@ -188,7 +188,7 @@ class UniversityNoticeIngestionConnector : ExternalDataConnector {
     override fun handleFailure(error: Throwable) = SourceHealthState.FAILING
 }
 
-class JobOpportunityIngestionConnector : ExternalDataConnector {
+class JobOpportunityIngestionConnector : LegacyDataIngestionConnector {
     override fun getSourceInformation() = DataSourceRegistryEntry(
         id = "src_job_pune_1",
         name = "Maharashtra Campus Tech Careers",
@@ -220,7 +220,7 @@ class JobOpportunityIngestionConnector : ExternalDataConnector {
     override fun handleFailure(error: Throwable) = SourceHealthState.HEALTHY
 }
 
-class PrivateScholarshipIngestionConnector : ExternalDataConnector {
+class PrivateScholarshipIngestionConnector : LegacyDataIngestionConnector {
     override fun getSourceInformation() = DataSourceRegistryCatalog.OFFICIAL_SOURCES[3]
     override suspend fun fetchRawData(query: String?) = """[{"id":"pvt_sch_1","title":"Lila Poonawalla Foundation Girls Grant","benefit":"₹60,000/yr"}]"""
     override suspend fun validate(rawData: String) = rawData.isNotEmpty()

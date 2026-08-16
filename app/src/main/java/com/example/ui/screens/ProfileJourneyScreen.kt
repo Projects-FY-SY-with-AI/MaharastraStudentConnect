@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -20,16 +21,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.models.StudentProfile
 import com.example.ui.components.DocumentManagerSection
+import com.example.ui.components.EditableStudentAvatar
+import com.example.ui.components.ProfilePhotoEditorDialog
+import com.example.ui.components.StudentAvatar
 import com.example.ui.theme.AccentGreen
 import com.example.ui.theme.AccentSaffron
 import com.example.ui.theme.PrimaryBlue
+import com.example.ui.theme.VerifiedGreen
 
 @Composable
 fun ProfileJourneyScreen(
     profile: StudentProfile,
     onOpenOnboarding: () -> Unit,
-    onUpdateProfile: (StudentProfile) -> Unit
+    onUpdateProfile: (StudentProfile) -> Unit,
+    onSignOut: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {}
 ) {
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
+    var showPhotoEditorDialog by remember { mutableStateOf(false) }
+
+    val hasCustomPhoto = remember(profile.photoUrl, profile.avatarLocalCacheUri, profile.avatarPath) {
+        profile.photoUrl.isNotBlank() || profile.avatarLocalCacheUri.isNotBlank() || profile.avatarPath.isNotBlank()
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -50,27 +64,18 @@ fun ProfileJourneyScreen(
                     modifier = Modifier.padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(70.dp)
-                            .clip(CircleShape)
-                            .background(PrimaryBlue),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = profile.name.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString(""),
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                fontSize = 24.sp
-                            )
-                        )
-                    }
+                    EditableStudentAvatar(
+                        name = profile.name,
+                        photoUrl = profile.photoUrl,
+                        localCacheUri = profile.avatarLocalCacheUri,
+                        size = 92.dp,
+                        onClickChangePhoto = { showPhotoEditorDialog = true }
+                    )
 
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
-                        text = profile.name,
+                        text = profile.name.ifBlank { "Maharashtra Student" },
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = Color.White
                     )
@@ -84,6 +89,37 @@ fun ProfileJourneyScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = PrimaryBlue
                     )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Photo Status Pill & Quick Action
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (hasCustomPhoto) VerifiedGreen.copy(alpha = 0.12f) else PrimaryBlue.copy(alpha = 0.10f),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (hasCustomPhoto) VerifiedGreen.copy(alpha = 0.3f) else PrimaryBlue.copy(alpha = 0.25f)
+                        ),
+                        modifier = Modifier.clickable { showPhotoEditorDialog = true }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (hasCustomPhoto) Icons.Default.CheckCircle else Icons.Default.AddPhotoAlternate,
+                                contentDescription = null,
+                                tint = if (hasCustomPhoto) VerifiedGreen else PrimaryBlue,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (hasCustomPhoto) "Custom Photo Active • Tap to Change" else "Using Initials Avatar • Tap to Upload",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                                color = if (hasCustomPhoto) VerifiedGreen else PrimaryBlue
+                            )
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
@@ -109,6 +145,30 @@ fun ProfileJourneyScreen(
                         Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Edit Profile / Run Onboarding Wizard")
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onSignOut,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f).testTag("btn_profile_signout")
+                        ) {
+                            Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Sign Out")
+                        }
+
+                        TextButton(
+                            onClick = { showDeleteConfirmDialog = true },
+                            modifier = Modifier.weight(1f).testTag("btn_profile_delete_account")
+                        ) {
+                            Text("Delete Account", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
             }
@@ -155,6 +215,46 @@ fun ProfileJourneyScreen(
         item {
             DocumentManagerSection(userId = profile.studentId)
         }
+    }
+
+    if (showDeleteConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmDialog = false },
+            title = { Text("Permanently Delete Account?") },
+            text = {
+                Text("This action will immediately revoke all active sessions, delete all uploaded documents from the encrypted vault, and erase your profile from the Maharashtra Student Connect network. This cannot be undone.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirmDialog = false
+                        onDeleteAccount()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Delete My Data Permanently")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showPhotoEditorDialog) {
+        ProfilePhotoEditorDialog(
+            profile = profile,
+            userId = profile.studentId,
+            onDismiss = { showPhotoEditorDialog = false },
+            onPhotoUpdated = { updated ->
+                onUpdateProfile(updated)
+            },
+            onPhotoRemoved = { cleared ->
+                onUpdateProfile(cleared)
+            }
+        )
     }
 }
 

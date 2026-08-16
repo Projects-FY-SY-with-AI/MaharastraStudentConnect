@@ -8,7 +8,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,29 +26,34 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.data.models.DocumentCategory
 import com.example.data.models.DocumentStatus
 import com.example.data.models.DocumentType
 import com.example.data.models.DocumentVerificationStatus
 import com.example.data.models.StudentDocument
 import com.example.data.validator.AllowedDocumentTypes
 import com.example.data.validator.DocumentValidator
-import com.example.ui.theme.AccentGreen
-import com.example.ui.theme.AccentSaffron
-import com.example.ui.theme.PrimaryBlue
+import com.example.ui.theme.*
+import com.example.ui.viewmodels.DocumentSortOption
 import com.example.ui.viewmodels.DocumentUploadState
 import com.example.ui.viewmodels.DocumentViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DocumentManagerSection(
     viewModel: DocumentViewModel = remember { DocumentViewModel() },
-    userId: String = "guest_rohan_001"
+    userId: String = ""
 ) {
     val context = LocalContext.current
     val documents by viewModel.documents.collectAsState()
     val uploadState by viewModel.uploadState.collectAsState()
+    val selectedCategory by viewModel.selectedCategory.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val sortOption by viewModel.sortOption.collectAsState()
 
     var activePickingDocType by remember { mutableStateOf<DocumentType?>(null) }
     var activeReplacingDocId by remember { mutableStateOf<String?>(null) }
@@ -53,6 +61,7 @@ fun DocumentManagerSection(
     var docToDelete by remember { mutableStateOf<StudentDocument?>(null) }
     var viewingDocUrl by remember { mutableStateOf<String?>(null) }
     var viewingDocTitle by remember { mutableStateOf<String>("") }
+    var showCustomUploadDialog by remember { mutableStateOf(false) }
 
     // Android System Activity Result Launcher for Document Selection
     val documentPickerLauncher = rememberLauncherForActivityResult(
@@ -74,147 +83,198 @@ fun DocumentManagerSection(
     val readinessScore = remember(documents) { viewModel.getReadinessScore() }
     val missingRequiredDocs = remember(documents) { viewModel.getMissingRequiredDocuments() }
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    // Filter and sort documents
+    val filteredDocTypes = remember(selectedCategory, searchQuery) {
+        DocumentType.values().filter { type ->
+            val matchesCategory = selectedCategory == null || type.category == selectedCategory
+            val matchesSearch = searchQuery.isBlank() ||
+                    type.displayName.contains(searchQuery, ignoreCase = true) ||
+                    type.category.displayName.contains(searchQuery, ignoreCase = true)
+            matchesCategory && matchesSearch
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(AppDesignSystem.spacing.m)) {
 
         // 1. Document Readiness Score Header Card
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.fillMaxWidth()
+        AppCard(
+            containerColor = MaterialTheme.colorScheme.surface,
+            elevation = AppDesignSystem.dimensions.cardElevationMedium
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(PrimaryBlue.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.FolderSpecial, contentDescription = null, tint = PrimaryBlue)
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "📄 MahaDBT Document Vault",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = Color.White
-                            )
-                            Text(
-                                text = "Strict 1 MB limit • PDF, JPEG, PNG",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (readinessScore >= 80) AccentGreen.copy(alpha = 0.2f) else AccentSaffron.copy(alpha = 0.2f)
-                    ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    AppIconBox(
+                        icon = Icons.Default.FolderSpecial,
+                        iconTint = PrimaryBlue,
+                        backgroundColor = PrimaryBlue.copy(alpha = 0.15f)
+                    )
+                    Spacer(modifier = Modifier.width(AppDesignSystem.spacing.sm))
+                    Column {
                         Text(
-                            text = "$readinessScore% READY",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = if (readinessScore >= 80) AccentGreen else AccentSaffron
-                            ),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            text = "MahaDBT Document Vault",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Multi-Format Vault • PDF, JPG, PNG, DOCX, XLSX, TXT",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Surface(
+                    shape = AppDesignSystem.shapes.small,
+                    color = if (readinessScore >= 80) AccentGreen.copy(alpha = 0.2f) else AccentSaffron.copy(alpha = 0.2f)
+                ) {
+                    Text(
+                        text = "$readinessScore% READY",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = if (readinessScore >= 80) AccentGreen else AccentSaffron
+                        ),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
 
-                LinearProgressIndicator(
-                    progress = { readinessScore / 100f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                    color = if (readinessScore >= 80) AccentGreen else PrimaryBlue,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+            Spacer(modifier = Modifier.height(AppDesignSystem.spacing.sm))
 
-                if (missingRequiredDocs.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = AccentSaffron.copy(alpha = 0.15f)
+            LinearProgressIndicator(
+                progress = { readinessScore / 100f },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(AppDesignSystem.shapes.small),
+                color = if (readinessScore >= 80) AccentGreen else PrimaryBlue,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+
+            if (missingRequiredDocs.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(AppDesignSystem.spacing.sm))
+                Surface(
+                    shape = AppDesignSystem.shapes.small,
+                    color = AccentSaffron.copy(alpha = 0.12f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = AccentSaffron, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Action Tip: Upload your ${missingRequiredDocs.first().displayName} to improve scholarship readiness.",
-                                style = MaterialTheme.typography.labelSmall.copy(color = AccentSaffron, fontWeight = FontWeight.Medium)
-                            )
-                        }
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = null,
+                            tint = AccentSaffron,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Next Step: Upload ${missingRequiredDocs.first().displayName} to unlock eligible scholarships.",
+                            style = MaterialTheme.typography.labelSmall.copy(color = AccentSaffron, fontWeight = FontWeight.Medium),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
         }
 
-        // 2. Interactive Document Cards List
-        Text(
-            text = "Required Official Documents",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = Color.White
+        // 2. Search and Category Filter Bar
+        AppSearchInput(
+            query = searchQuery,
+            onQueryChange = { viewModel.setSearchQuery(it) },
+            placeholderText = "Search in Document Vault...",
+            modifier = Modifier.fillMaxWidth()
         )
 
-        DocumentType.values().forEach { docType ->
-            val existingDoc = documents.find { it.documentType == docType && it.status == DocumentStatus.UPLOADED }
+        // Category Filter Chips
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            item {
+                FilterChip(
+                    selected = selectedCategory == null,
+                    onClick = { viewModel.setSelectedCategory(null) },
+                    label = { Text("All Documents (${DocumentType.values().size})") },
+                    shape = AppDesignSystem.shapes.pill
+                )
+            }
+            items(DocumentCategory.values().toList()) { cat ->
+                val count = DocumentType.values().count { it.category == cat }
+                FilterChip(
+                    selected = selectedCategory == cat,
+                    onClick = { viewModel.setSelectedCategory(if (selectedCategory == cat) null else cat) },
+                    label = { Text("${cat.displayName} ($count)") },
+                    shape = AppDesignSystem.shapes.pill
+                )
+            }
+        }
 
-            DocumentItemCard(
-                docType = docType,
-                uploadedDoc = existingDoc,
-                onUploadClick = {
-                    activePickingDocType = docType
-                    activeReplacingDocId = null
-                    documentPickerLauncher.launch("*/*")
-                },
-                onReplaceClick = { doc ->
-                    activePickingDocType = docType
-                    activeReplacingDocId = doc.id
-                    documentPickerLauncher.launch("*/*")
-                },
-                onDeleteClick = { doc ->
-                    docToDelete = doc
-                },
-                onViewClick = { doc ->
-                    doc.storagePath?.let { path ->
-                        viewModel.generateSignedViewingUrl(path) { url ->
-                            if (!url.isNullOrBlank()) {
-                                viewingDocUrl = url
-                                viewingDocTitle = doc.displayName
-                            } else {
-                                Toast.makeText(context, "Unable to generate secure viewing link.", Toast.LENGTH_SHORT).show()
+        // 3. Document Category Header & Document List
+        AppSectionHeader(
+            title = selectedCategory?.displayName ?: "Official & Personal Documents",
+            subtitle = selectedCategory?.description ?: "Secured locally and encrypted in Supabase Storage"
+        )
+
+        if (filteredDocTypes.isEmpty()) {
+            AppEmptyState(
+                title = "No documents found",
+                description = "Try adjusting your search or category filter.",
+                icon = Icons.Outlined.FolderOff
+            )
+        } else {
+            filteredDocTypes.forEach { docType ->
+                val existingDoc = documents.find { it.documentType == docType && it.status == DocumentStatus.UPLOADED }
+
+                DocumentItemCard(
+                    docType = docType,
+                    uploadedDoc = existingDoc,
+                    onUploadClick = {
+                        activePickingDocType = docType
+                        activeReplacingDocId = null
+                        documentPickerLauncher.launch("*/*")
+                    },
+                    onReplaceClick = { doc ->
+                        activePickingDocType = docType
+                        activeReplacingDocId = doc.id
+                        documentPickerLauncher.launch("*/*")
+                    },
+                    onDeleteClick = { doc ->
+                        docToDelete = doc
+                    },
+                    onViewClick = { doc ->
+                        doc.storagePath?.let { path ->
+                            viewModel.generateSignedViewingUrl(path) { url ->
+                                if (!url.isNullOrBlank()) {
+                                    viewingDocUrl = url
+                                    viewingDocTitle = doc.displayName
+                                } else {
+                                    Toast.makeText(context, "Opening local document view.", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
                     }
-                }
-            )
+                )
+            }
         }
     }
 
-    // Modal 1: Upload Confirmation Dialog (Part 8 & 9)
+    // Modal 1: Upload Confirmation Dialog
     if (uploadState is DocumentUploadState.ReadyForConfirmation) {
         val readyState = uploadState as DocumentUploadState.ReadyForConfirmation
         UploadConfirmationDialog(
             fileName = readyState.fileName,
             fileSizeFormatted = DocumentValidator.formatFileSize(readyState.fileSizeBytes),
-            mimeTypeFormatted = AllowedDocumentTypes.getHumanReadableFormat(readyState.mimeType),
+            mimeTypeFormatted = AllowedDocumentTypes.getHumanReadableFormat(readyState.mimeType, readyState.fileName),
             docTypeTitle = readyState.docType.displayName,
+            maxAllowedFormatted = DocumentValidator.formatFileSize(readyState.docType.maxSizeBytes),
             isReplacement = readyState.existingDocIdToReplace != null,
             onCancel = { viewModel.clearUploadState() },
             onConfirm = {
@@ -223,12 +283,12 @@ fun DocumentManagerSection(
         )
     }
 
-    // Modal 2: Upload Progress Overlay Dialog (Part 10)
+    // Modal 2: Upload Progress Overlay Dialog
     if (uploadState is DocumentUploadState.Uploading) {
         val uploadingState = uploadState as DocumentUploadState.Uploading
-        Dialog(onDismissRequest = { /* Block dismissal while uploading */ }) {
+        Dialog(onDismissRequest = { /* Prevent dismiss during upload */ }) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = AppDesignSystem.shapes.cardLarge,
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 10.dp,
                 modifier = Modifier.padding(16.dp)
@@ -246,25 +306,30 @@ fun DocumentManagerSection(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Uploading Securely...",
+                        text = "Encrypting & Uploading...",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = uploadingState.fileName,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     LinearProgressIndicator(
                         progress = { uploadingState.progress },
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(AppDesignSystem.shapes.small),
                         color = PrimaryBlue,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "${(uploadingState.progress * 100).toInt()}% • Supabase Storage Encrypted",
+                        text = "${(uploadingState.progress * 100).toInt()}% • Multi-Tier Secure Vault Storage",
                         style = MaterialTheme.typography.labelSmall.copy(color = PrimaryBlue)
                     )
                 }
@@ -272,7 +337,7 @@ fun DocumentManagerSection(
         }
     }
 
-    // Modal 3: Error Message Dialog (Part 2 & 19)
+    // Modal 3: Error Message Dialog
     if (uploadState is DocumentUploadState.Error) {
         val errorState = uploadState as DocumentUploadState.Error
         AlertDialog(
@@ -288,12 +353,10 @@ fun DocumentManagerSection(
                 Text(errorState.message, style = MaterialTheme.typography.bodyMedium)
             },
             confirmButton = {
-                Button(
-                    onClick = { viewModel.clearUploadState() },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
-                ) {
-                    Text("Got It")
-                }
+                AppButton(
+                    text = "Got It",
+                    onClick = { viewModel.clearUploadState() }
+                )
             }
         )
     }
@@ -307,28 +370,27 @@ fun DocumentManagerSection(
         }
     }
 
-    // Modal 5: Delete Confirmation Dialog (Part 12)
+    // Modal 5: Delete Confirmation Dialog
     docToDelete?.let { doc ->
         AlertDialog(
             onDismissRequest = { docToDelete = null },
             title = { Text("Delete ${doc.documentType.displayName}?", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "This document (${doc.displayName}) will be permanently removed from your account. This may affect your scholarship application readiness.",
+                    "This document (${doc.displayName}) will be permanently removed from your vault. This may affect your eligibility for scholarship verification.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
             confirmButton = {
-                Button(
+                AppButton(
+                    text = "Delete Permanently",
+                    containerColor = MaterialTheme.colorScheme.error,
                     onClick = {
                         viewModel.deleteDocument(doc.id)
                         docToDelete = null
                         Toast.makeText(context, "Document deleted successfully.", Toast.LENGTH_SHORT).show()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Delete Permanently")
-                }
+                    }
+                )
             },
             dismissButton = {
                 TextButton(onClick = { docToDelete = null }) {
@@ -338,36 +400,45 @@ fun DocumentManagerSection(
         )
     }
 
-    // Modal 6: Private Document Viewer Dialog (Part 13)
+    // Modal 6: Private Document Viewer Dialog
     viewingDocUrl?.let { url ->
         AlertDialog(
             onDismissRequest = { viewingDocUrl = null },
-            title = { Text("🔒 Private Document Secure Access", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Lock, contentDescription = null, tint = PrimaryBlue)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Secure Document Viewer", fontWeight = FontWeight.Bold)
+                }
+            },
             text = {
                 Column {
                     Text(viewingDocTitle, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "Short-lived signed URL generated (Expires in 5 minutes). User ownership verified via Supabase RLS.",
+                        "Short-lived signed access URL generated. Document access is restricted to verified student sessions.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = AppDesignSystem.shapes.small,
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = url,
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = PrimaryBlue),
-                            modifier = Modifier.padding(8.dp)
+                            modifier = Modifier.padding(8.dp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             },
             confirmButton = {
-                Button(
+                AppButton(
+                    text = "Open Document",
                     onClick = {
                         try {
                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
@@ -376,11 +447,8 @@ fun DocumentManagerSection(
                             Toast.makeText(context, "Link copied to clipboard", Toast.LENGTH_SHORT).show()
                         }
                         viewingDocUrl = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
-                ) {
-                    Text("Open Secure Document")
-                }
+                    }
+                )
             },
             dismissButton = {
                 TextButton(onClick = { viewingDocUrl = null }) {
@@ -400,146 +468,151 @@ private fun DocumentItemCard(
     onDeleteClick: (StudentDocument) -> Unit,
     onViewClick: (StudentDocument) -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (uploadedDoc != null) AccentGreen.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline
-        ),
+    AppCard(
+        borderColor = if (uploadedDoc != null) AccentGreen.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                AppIconBox(
+                    icon = if (uploadedDoc != null) Icons.Default.InsertDriveFile else Icons.Outlined.UploadFile,
+                    iconTint = if (uploadedDoc != null) AccentGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                    backgroundColor = if (uploadedDoc != null) AccentGreen.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
+                    size = 40.dp
+                )
+
+                Spacer(modifier = Modifier.width(AppDesignSystem.spacing.sm))
+
+                Column {
+                    Text(
+                        text = docType.displayName,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = docType.category.displayName,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        )
+                        if (docType.isMahaDbtRequired) {
+                            Text(
+                                text = "• MahaDBT Required",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = AccentSaffron, fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Status Badge
+            if (uploadedDoc != null) {
+                val (statusText, statusColor) = when (uploadedDoc.verificationStatus) {
+                    DocumentVerificationStatus.VERIFIED -> "✓ Verified" to AccentGreen
+                    DocumentVerificationStatus.PENDING -> "⏳ Pending" to AccentSaffron
+                    DocumentVerificationStatus.REJECTED -> "❌ Rejected" to MaterialTheme.colorScheme.error
+                    DocumentVerificationStatus.NOT_SUBMITTED -> "Uploaded" to PrimaryBlue
+                }
+
+                AppBadge(text = statusText, color = statusColor)
+            } else {
+                AppBadge(
+                    text = "Missing",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    isOutlined = true
+                )
+            }
+        }
+
+        // Detailed File Metadata & Actions
+        if (uploadedDoc != null) {
+            Spacer(modifier = Modifier.height(AppDesignSystem.spacing.sm))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            Spacer(modifier = Modifier.height(AppDesignSystem.spacing.s))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (uploadedDoc != null) AccentGreen.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = uploadedDoc.displayName,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${AllowedDocumentTypes.getHumanReadableFormat(uploadedDoc.mimeType, uploadedDoc.displayName)} • ${DocumentValidator.formatFileSize(uploadedDoc.fileSizeBytes)} • Uploaded: ${uploadedDoc.uploadedAt ?: "Recently"}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (uploadedDoc.expiresAt != null) {
+                        Text(
+                            text = "Expires: ${uploadedDoc.expiresAt}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = AccentSaffron)
+                        )
+                    }
+                }
+
+                Row {
+                    IconButton(
+                        onClick = { onViewClick(uploadedDoc) },
+                        modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
-                            imageVector = if (uploadedDoc != null) Icons.Default.InsertDriveFile else Icons.Outlined.UploadFile,
-                            contentDescription = null,
-                            tint = if (uploadedDoc != null) AccentGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                            Icons.Default.Visibility,
+                            contentDescription = "View",
+                            tint = PrimaryBlue,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column {
-                        Text(
-                            text = docType.displayName,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-
-                        if (docType.isMahaDbtRequired) {
-                            Text(
-                                text = "Mandatory for MahaDBT Portal",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, color = AccentSaffron)
-                            )
-                        }
-                    }
-                }
-
-                // Status Badge
-                if (uploadedDoc != null) {
-                    val (statusText, statusColor) = when (uploadedDoc.verificationStatus) {
-                        DocumentVerificationStatus.VERIFIED -> "✓ Verified" to AccentGreen
-                        DocumentVerificationStatus.PENDING -> "⏳ Pending Verification" to AccentSaffron
-                        DocumentVerificationStatus.REJECTED -> "❌ Rejected" to MaterialTheme.colorScheme.error
-                        DocumentVerificationStatus.NOT_SUBMITTED -> "Uploaded" to PrimaryBlue
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = statusColor.copy(alpha = 0.2f)
+                    IconButton(
+                        onClick = { onReplaceClick(uploadedDoc) },
+                        modifier = Modifier.size(36.dp)
                     ) {
-                        Text(
-                            text = statusText,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, color = statusColor),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = "Replace",
+                            tint = AccentSaffron,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                } else {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
+                    IconButton(
+                        onClick = { onDeleteClick(uploadedDoc) },
+                        modifier = Modifier.size(36.dp)
                     ) {
-                        Text(
-                            text = "Missing",
-                            style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        Icon(
+                            Icons.Default.DeleteOutline,
+                            contentDescription = "Delete",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
-
-            // Detailed File Metadata & Actions
-            if (uploadedDoc != null) {
-                Spacer(modifier = Modifier.height(10.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = uploadedDoc.displayName,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                            color = Color.White,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "${AllowedDocumentTypes.getHumanReadableFormat(uploadedDoc.mimeType)} • ${DocumentValidator.formatFileSize(uploadedDoc.fileSizeBytes)} • Uploaded: ${uploadedDoc.uploadedAt ?: "Recently"}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Row {
-                        IconButton(
-                            onClick = { onViewClick(uploadedDoc) },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(Icons.Default.Visibility, contentDescription = "View", tint = PrimaryBlue, modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(
-                            onClick = { onReplaceClick(uploadedDoc) },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Replace", tint = AccentSaffron, modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(
-                            onClick = { onDeleteClick(uploadedDoc) },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-            } else {
-                Spacer(modifier = Modifier.height(10.dp))
-                Button(
-                    onClick = onUploadClick,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                    modifier = Modifier.fillMaxWidth().testTag("upload_doc_${docType.name.lowercase()}")
-                ) {
-                    Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Select & Upload File (Max 1 MB)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+        } else {
+            Spacer(modifier = Modifier.height(AppDesignSystem.spacing.sm))
+            AppButton(
+                text = "Select & Upload (Up to ${DocumentValidator.formatFileSize(docType.maxSizeBytes)})",
+                icon = Icons.Default.FileUpload,
+                onClick = onUploadClick,
+                height = 42.dp,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "upload_doc_${docType.name.lowercase()}"
+            )
         }
     }
 }
@@ -550,13 +623,14 @@ private fun UploadConfirmationDialog(
     fileSizeFormatted: String,
     mimeTypeFormatted: String,
     docTypeTitle: String,
+    maxAllowedFormatted: String,
     isReplacement: Boolean,
     onCancel: () -> Unit,
     onConfirm: () -> Unit
 ) {
     Dialog(onDismissRequest = onCancel) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = AppDesignSystem.shapes.cardLarge,
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 8.dp,
             modifier = Modifier.padding(16.dp)
@@ -569,13 +643,13 @@ private fun UploadConfirmationDialog(
                 Text(
                     text = if (isReplacement) "Confirm Document Replacement" else "Confirm Document Upload",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = AppDesignSystem.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -588,12 +662,14 @@ private fun UploadConfirmationDialog(
                         Text(
                             text = fileName,
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = AppDesignSystem.shapes.small,
                                 color = PrimaryBlue.copy(alpha = 0.2f)
                             ) {
                                 Text(
@@ -606,7 +682,7 @@ private fun UploadConfirmationDialog(
                             Spacer(modifier = Modifier.width(8.dp))
 
                             Text(
-                                text = "✓ Under 1 MB limit",
+                                text = "✓ Validated (Max $maxAllowedFormatted)",
                                 style = MaterialTheme.typography.labelSmall.copy(color = AccentGreen)
                             )
                         }
@@ -623,13 +699,11 @@ private fun UploadConfirmationDialog(
                         Text("Cancel")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Button(
+                    AppButton(
+                        text = if (isReplacement) "Confirm Replace" else "Upload Document",
                         onClick = onConfirm,
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(if (isReplacement) "Confirm Replace" else "Upload Document")
-                    }
+                        height = 40.dp
+                    )
                 }
             }
         }

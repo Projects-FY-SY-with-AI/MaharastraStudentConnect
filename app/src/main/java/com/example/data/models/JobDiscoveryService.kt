@@ -3,6 +3,8 @@ package com.example.data.models
 enum class OpportunityFreshness {
     LIVE,       // 🟢 Updated live from verified feed
     RECENT,     // 🟡 Synchronized in last 24h
+    STALE,      // 🟠 Requires re-validation
+    EXPIRED,    // 🔴 Expired
     CACHED,     // ⚪ From local verified cache
     DEMO        // ⚪ Demonstration / Offline sample
 }

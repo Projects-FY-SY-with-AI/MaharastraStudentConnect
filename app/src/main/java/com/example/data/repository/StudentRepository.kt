@@ -28,6 +28,9 @@ class StudentRepository() {
     fun getColleges(): List<College> = _colleges.value
     fun getOpportunities(): List<Opportunity> = _opportunities.value
     fun getSkillCourses(): List<SkillItem> = _skillsList.value
+    fun getDeadlines(): List<DeadlineItem> = _deadlines.value
+    fun getNotifications(): List<NotificationItem> = _notifications.value
+    fun getNotices(): List<NotificationItem> = _notifications.value
 
     private val _communityPosts = MutableStateFlow(MockData.communityPosts)
     val communityPosts: StateFlow<List<CommunityPost>> = _communityPosts.asStateFlow()
@@ -35,19 +38,19 @@ class StudentRepository() {
     private val _deadlines = MutableStateFlow(MockData.deadlinesList)
     val deadlines: StateFlow<List<DeadlineItem>> = _deadlines.asStateFlow()
 
-    private val _notifications = MutableStateFlow(MockData.notificationsList)
+    private val _notifications = MutableStateFlow<List<NotificationItem>>(emptyList())
     val notifications: StateFlow<List<NotificationItem>> = _notifications.asStateFlow()
 
-    private val _savedItemIds = MutableStateFlow<Set<String>>(setOf("sch_1", "sch_3", "opp_1", "col_1", "crs_1"))
+    private val _savedItemIds = MutableStateFlow<Set<String>>(emptySet())
     val savedItemIds: StateFlow<Set<String>> = _savedItemIds.asStateFlow()
 
-    private val _isDarkTheme = MutableStateFlow(true)
+    private val _isDarkTheme = MutableStateFlow(false)
     val isDarkTheme: StateFlow<Boolean> = _isDarkTheme.asStateFlow()
 
-    private val _selectedDistrict = MutableStateFlow("Pune")
+    private val _selectedDistrict = MutableStateFlow("")
     val selectedDistrict: StateFlow<String> = _selectedDistrict.asStateFlow()
 
-    private val _selectedTaluka = MutableStateFlow("Haveli")
+    private val _selectedTaluka = MutableStateFlow("")
     val selectedTaluka: StateFlow<String> = _selectedTaluka.asStateFlow()
 
     fun updateDistrictAndTaluka(district: String, taluka: String) {

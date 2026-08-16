@@ -1,4 +1,5 @@
 <resources>
-    <string name="app_name">Maharashtra Student Connect</string>
-    <string name="StudentConnect">Maharashtra Student Connect</string>
+    <string name="app_name">MSC</string>
+    <string name="app_full_name">MSC — Maharashtra Student Connect</string>
+    <string name="StudentConnect">MSC</string>
 </resources>

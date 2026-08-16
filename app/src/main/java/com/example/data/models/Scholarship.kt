@@ -20,24 +20,49 @@ data class Scholarship(
         "Select your College and Course details",
         "Submit application to College Principal Verification Desk"
     )
-)
+) {
+    val title: String get() = name
+    val amount: String get() = estimatedBenefit
+    val isEligible: Boolean get() = matchPercentage >= 60
+}
 
 data class Opportunity(
     val id: String,
     val title: String,
-    val organization: String,
-    val district: String,
-    val taluka: String,
-    val location: String,
-    val distanceKm: Double,
-    val category: String, // Part-Time Job, Campus Work, Internship, Freelance, Teaching/Tutoring, Event Work, Research Assistant, NGO/Volunteer
-    val workType: String, // On-site, Hybrid, Remote
-    val earnings: String,
-    val requiredSkills: List<String>,
-    val duration: String,
-    val matchPercentage: Int,
-    val postedTime: String,
-    val applicantCount: Int,
-    val description: String,
-    val contactEmail: String = "apply@opportunity.org.in"
-)
+    val organization: String = "Verified Organization",
+    val district: String = "Pune",
+    val taluka: String = "Haveli",
+    val location: String = "Pune",
+    val distanceKm: Double = 0.0,
+    val category: String = "Internship", // Part-Time Job, Campus Work, Internship, Freelance, Teaching/Tutoring, Event Work, Research Assistant, NGO/Volunteer
+    val workType: String = "Hybrid", // On-site, Hybrid, Remote
+    val earnings: String = "₹12,000 / Month",
+    val requiredSkills: List<String> = emptyList(),
+    val duration: String = "3 Months",
+    val matchPercentage: Int = 85,
+    val postedTime: String = "Just now",
+    val applicantCount: Int = 0,
+    val description: String = "",
+    val contactEmail: String = "apply@opportunity.org.in",
+    val source: String = organization,
+    val timeCommitment: String = "15-20 hrs/week",
+    val isVerified: Boolean = true,
+    val isOfficialGovt: Boolean = false,
+    val isTrustGrant: Boolean = false,
+    val tags: List<String> = emptyList(),
+    val opportunityType: OpportunityType = OpportunityType.INTERNSHIP,
+    val organizationId: String? = null,
+    val provenance: OpportunityProvenance = OpportunityProvenance(
+        organizationName = organization,
+        organizationId = organizationId,
+        sourceName = organization,
+        trustLevel = if (isOfficialGovt) OpportunityTrustLevel.OFFICIAL_SOURCE else if (isVerified) OpportunityTrustLevel.DIRECT_VERIFIED else OpportunityTrustLevel.PLATFORM_CURATED
+    ),
+    val riskAssessment: OpportunityRiskAssessment = OpportunityRiskAssessment(opportunityId = id)
+) {
+    val organizationName: String get() = organization
+    val company: String get() = organization
+    val stipendOrSalary: String get() = earnings
+    val type: String get() = category
+    val matchScore: Int get() = matchPercentage
+}

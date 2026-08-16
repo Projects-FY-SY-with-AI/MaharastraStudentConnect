@@ -1,171 +1,134 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.data.models.StudentOpportunityPreferences
-import com.example.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OpportunityPreferencesScreen(
-    onBack: () -> Unit
+    initialPreferences: StudentOpportunityPreferences = StudentOpportunityPreferences(),
+    onSavePreferences: (StudentOpportunityPreferences) -> Unit = {},
+    onNavigateBack: () -> Unit = {},
+    onBack: (() -> Unit)? = null
 ) {
-    var preferences by remember { mutableStateOf(StudentOpportunityPreferences()) }
-
-    var openJobs by remember { mutableStateOf(preferences.openToJobs) }
-    var openInternships by remember { mutableStateOf(preferences.openToInternships) }
-    var openPartTime by remember { mutableStateOf(preferences.openToPartTimeWork) }
-    var openEarnLearn by remember { mutableStateOf(preferences.openToEarnAndLearn) }
-    var openRemote by remember { mutableStateOf(preferences.openToRemoteOpportunities) }
-    var openLocal by remember { mutableStateOf(preferences.openToLocalOpportunities) }
-    var openSkillPrograms by remember { mutableStateOf(preferences.openToSkillPrograms) }
-    var openCompetitions by remember { mutableStateOf(preferences.openToCompetitions) }
-
-    var preferredScope by remember { mutableStateOf(preferences.jobPreferences.preferredLocationScope) }
-    var minStipend by remember { mutableStateOf(preferences.jobPreferences.minimumStipendMonthly.toFloat()) }
-    var availability by remember { mutableStateOf(preferences.jobPreferences.availabilityStatus) }
+    val handleBack = onBack ?: onNavigateBack
+    var preferences by remember { mutableStateOf(initialPreferences) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Opportunity Preferences", fontWeight = FontWeight.Bold, color = TextWhite) },
+                title = { Text("Opportunity & Job Preferences", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = TextWhite)
+                    IconButton(onClick = handleBack) {
+                        Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.Save, contentDescription = "Save", tint = SaffronPrimary)
+                    Button(
+                        onClick = {
+                            onSavePreferences(preferences)
+                            handleBack()
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Save")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = SophisticatedDarkNavBg)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
-        },
-        containerColor = SophisticatedDarkNavBg,
-        modifier = Modifier.testTag("opportunity_preferences_screen")
-    ) { paddingValues ->
-        LazyColumn(
+        }
+    ) { innerPadding ->
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(innerPadding)
+                .padding(horizontal = 20.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            item {
-                Text("🌟 OPEN TO OPPORTUNITIES TOGGLES", color = SaffronPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceColor),
-                    modifier = Modifier.fillMaxWidth()
+            Text("Discovery Toggles", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        PreferenceToggleRow("Open to Full-Time Jobs", "Receive match alerts for full-time graduate jobs", openJobs) { openJobs = it }
-                        Divider(color = DarkBorderColor, modifier = Modifier.padding(vertical = 8.dp))
-                        PreferenceToggleRow("Open to Internships", "Receive internship listings matched to your course", openInternships) { openInternships = it }
-                        Divider(color = DarkBorderColor, modifier = Modifier.padding(vertical = 8.dp))
-                        PreferenceToggleRow("Open to Part-Time Work", "Short weekly shift & tutoring opportunities", openPartTime) { openPartTime = it }
-                        Divider(color = DarkBorderColor, modifier = Modifier.padding(vertical = 8.dp))
-                        PreferenceToggleRow("Open to Earn & Learn", "College department & lab support roles", openEarnLearn) { openEarnLearn = it }
-                        Divider(color = DarkBorderColor, modifier = Modifier.padding(vertical = 8.dp))
-                        PreferenceToggleRow("Open to Remote Work", "Virtual & work-from-home student positions", openRemote) { openRemote = it }
-                        Divider(color = DarkBorderColor, modifier = Modifier.padding(vertical = 8.dp))
-                        PreferenceToggleRow("Open to Local Opportunities", "Opportunities within your district", openLocal) { openLocal = it }
-                        Divider(color = DarkBorderColor, modifier = Modifier.padding(vertical = 8.dp))
-                        PreferenceToggleRow("Open to Skill Bootcamps", "Free certifications & technical workshops", openSkillPrograms) { openSkillPrograms = it }
-                        Divider(color = DarkBorderColor, modifier = Modifier.padding(vertical = 8.dp))
-                        PreferenceToggleRow("Open to Competitions & Hackathons", "State hackathons & student challenges", openCompetitions) { openCompetitions = it }
+                    PreferenceSwitchRow("Open to Full-Time Jobs", "Show entry-level graduate jobs", preferences.openToJobs) {
+                        preferences = preferences.copy(openToJobs = it)
+                    }
+                    HorizontalDivider()
+                    PreferenceSwitchRow("Open to Internships", "Show paid summer and semester internships", preferences.openToInternships) {
+                        preferences = preferences.copy(openToInternships = it)
+                    }
+                    HorizontalDivider()
+                    PreferenceSwitchRow("Earn & Learn Schemes", "Show SPPU / College campus student assistance", preferences.openToEarnAndLearn) {
+                        preferences = preferences.copy(openToEarnAndLearn = it)
+                    }
+                    HorizontalDivider()
+                    PreferenceSwitchRow("Part-Time Work", "Show weekend and flexible part-time jobs", preferences.openToPartTimeWork) {
+                        preferences = preferences.copy(openToPartTimeWork = it)
+                    }
+                    HorizontalDivider()
+                    PreferenceSwitchRow("Remote Opportunities", "Include remote and virtual internships", preferences.openToRemoteOpportunities) {
+                        preferences = preferences.copy(openToRemoteOpportunities = it)
                     }
                 }
             }
 
-            item {
-                Text("📍 LOCATION & WORK MODE PREFERENCES", color = SaffronPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Spacer(modifier = Modifier.height(8.dp))
+            Text("Trust & Quality Filters", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
 
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceColor),
-                    modifier = Modifier.fillMaxWidth()
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text("Preferred Location Scope", color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        val scopes = listOf("My current district", "Maharashtra", "India", "Remote only")
-                        scopes.forEach { scope ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = preferredScope == scope,
-                                    onClick = { preferredScope = scope },
-                                    colors = RadioButtonDefaults.colors(selectedColor = SaffronPrimary)
-                                )
-                                Text(scope, color = TextWhite, fontSize = 13.sp)
-                            }
-                        }
+                    PreferenceSwitchRow("Verified Sources Only", "Strictly show Direct Verified, Official Government & University sources", preferences.preferVerifiedSourcesOnly) {
+                        preferences = preferences.copy(preferVerifiedSourcesOnly = it)
+                    }
+                    HorizontalDivider()
+                    PreferenceSwitchRow("Private & NGO Scholarships", "Include vetted private foundation grants (e.g. Lila Poonawalla, Tata)", preferences.showPrivateNgoScholarships) {
+                        preferences = preferences.copy(showPrivateNgoScholarships = it)
+                    }
+                    HorizontalDivider()
+                    PreferenceSwitchRow("Opportunities Outside My District", "Show statewide positions in Pune, Mumbai, Nagpur", preferences.showOpportunitiesOutsideDistrict) {
+                        preferences = preferences.copy(showOpportunitiesOutsideDistrict = it)
                     }
                 }
             }
 
-            item {
-                Text("💰 EXPECTED MONTHLY STIPEND", color = SaffronPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceColor),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text("Minimum Monthly Stipend: ₹${minStipend.toInt()}", color = EmeraldGreen, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Slider(
-                            value = minStipend,
-                            onValueChange = { minStipend = it },
-                            valueRange = 0f..25000f,
-                            steps = 25,
-                            colors = SliderDefaults.colors(thumbColor = SaffronPrimary, activeTrackColor = SaffronPrimary)
-                        )
-                    }
-                }
-            }
-
-            item {
-                Button(
-                    onClick = onBack,
-                    colors = ButtonDefaults.buttonColors(containerColor = SaffronPrimary, contentColor = androidx.compose.ui.graphics.Color.Black),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text("Save Opportunity Preferences", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                }
-            }
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
 
 @Composable
-fun PreferenceToggleRow(
+private fun PreferenceSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -176,14 +139,10 @@ fun PreferenceToggleRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(subtitle, color = LightGrayText, fontSize = 11.sp)
+        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = SaffronPrimary, checkedTrackColor = SaffronPrimary.copy(alpha = 0.3f))
-        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

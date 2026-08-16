@@ -20,78 +20,18 @@ class DocumentRepository(
 ) {
     private val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.US)
 
-    private val initialDocuments = listOf(
-        StudentDocument(
-            id = "doc_domicile_001",
-            userId = "guest_rohan_001",
-            documentType = DocumentType.DOMICILE,
-            displayName = "Maharashtra_Domicile_Certificate_Rohan.pdf",
-            storagePath = "guest_rohan_001/domicile/doc_domicile_001.pdf",
-            mimeType = "application/pdf",
-            fileSizeBytes = 784_320L, // ~766 KB
-            status = DocumentStatus.UPLOADED,
-            verificationStatus = DocumentVerificationStatus.VERIFIED,
-            uploadedAt = "10 Aug 2026",
-            expiresAt = "Permanent"
-        ),
-        StudentDocument(
-            id = "doc_income_002",
-            userId = "guest_rohan_001",
-            documentType = DocumentType.INCOME,
-            displayName = "Income_Certificate_Tehsildar_FY25.pdf",
-            storagePath = "guest_rohan_001/income/doc_income_002.pdf",
-            mimeType = "application/pdf",
-            fileSizeBytes = 612_400L, // ~598 KB
-            status = DocumentStatus.UPLOADED,
-            verificationStatus = DocumentVerificationStatus.VERIFIED,
-            uploadedAt = "12 Aug 2026",
-            expiresAt = "31 Mar 2027"
-        ),
-        StudentDocument(
-            id = "doc_npci_003",
-            userId = "guest_rohan_001",
-            documentType = DocumentType.AADHAAR_NPCI,
-            displayName = "Aadhaar_NPCI_Bank_Mapping_Receipt.pdf",
-            storagePath = "guest_rohan_001/aadhaar_npci/doc_npci_003.pdf",
-            mimeType = "application/pdf",
-            fileSizeBytes = 450_100L,
-            status = DocumentStatus.UPLOADED,
-            verificationStatus = DocumentVerificationStatus.VERIFIED,
-            uploadedAt = "05 Aug 2026",
-            expiresAt = "Permanent"
-        ),
-        StudentDocument(
-            id = "doc_caste_004",
-            userId = "guest_rohan_001",
-            documentType = DocumentType.CASTE,
-            displayName = "EWS_Category_Certificate_MH.pdf",
-            storagePath = "guest_rohan_001/caste/doc_caste_004.pdf",
-            mimeType = "application/pdf",
-            fileSizeBytes = 890_000L,
-            status = DocumentStatus.UPLOADED,
-            verificationStatus = DocumentVerificationStatus.PENDING,
-            uploadedAt = "11 Aug 2026",
-            expiresAt = "31 Mar 2027"
-        ),
-        StudentDocument(
-            id = "doc_bonafide_005",
-            userId = "guest_rohan_001",
-            documentType = DocumentType.BONAFIDE,
-            displayName = "Fergusson_College_Bonafide_2026.pdf",
-            storagePath = "guest_rohan_001/bonafide/doc_bonafide_005.pdf",
-            mimeType = "application/pdf",
-            fileSizeBytes = 520_800L,
-            status = DocumentStatus.UPLOADED,
-            verificationStatus = DocumentVerificationStatus.PENDING,
-            uploadedAt = "08 Aug 2026",
-            expiresAt = "30 Jun 2027"
-        )
-    )
-
-    private val _documents = MutableStateFlow<List<StudentDocument>>(initialDocuments)
+    private val _documents = MutableStateFlow<List<StudentDocument>>(emptyList())
     val documents: StateFlow<List<StudentDocument>> = _documents.asStateFlow()
 
     fun getDocuments(): List<StudentDocument> = _documents.value
+
+    fun clearUserData() {
+        _documents.value = emptyList()
+    }
+
+    fun loadUserDocuments(docs: List<StudentDocument>) {
+        _documents.value = docs
+    }
 
     suspend fun uploadDocument(
         context: Context,

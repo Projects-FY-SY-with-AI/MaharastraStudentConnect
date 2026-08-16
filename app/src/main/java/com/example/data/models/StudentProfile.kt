@@ -15,67 +15,107 @@ data class Qualification(
 )
 
 data class StudentProfile(
-    val studentId: String = "MSC-2026-8892",
-    val name: String = "Rohan Patil",
+    val studentId: String = "",
+    val name: String = "",
     val photoUrl: String = "",
-    val dateOfBirth: String = "14/08/2004",
-    val age: Int = 21,
-    val gender: String = "Male",
-    val mobile: String = "+91 98765 43210",
-    val email: String = "rohan.patil@fergusson.edu.in",
+    val avatarPath: String = "",
+    val avatarUpdatedAt: Long = 0L,
+    val avatarSizeBytes: Long = 0L,
+    val avatarMimeType: String = "image/webp",
+    val avatarLocalCacheUri: String = "",
+    val dateOfBirth: String = "",
+    val age: Int = 18,
+    val gender: String = "Not Specified",
+    val mobile: String = "",
+    val email: String = "",
     val preferredLanguage: String = "English", // English, Marathi, Hindi
     val state: String = "Maharashtra",
-    val district: String = "Pune",
-    val taluka: String = "Haveli",
-    val localArea: String = "Shivajinagar, Pune",
-    val category: String = "EWS", // General, OBC, EWS, SC, ST, SEBC
-    val familyIncomeRange: String = "₹1.5 Lakh - ₹2.5 Lakh",
+    val district: String = "",
+    val taluka: String = "",
+    val localArea: String = "",
+    val category: String = "General", // General, OBC, EWS, SC, ST, SEBC, VJNT
+    val familyIncomeRange: String = "Not Specified",
     val disabilityStatus: String = "No",
     val minorityStatus: String = "No",
-    val currentCollege: String = "Fergusson College, Pune",
-    val currentCourse: String = "B.Sc. Computer Science",
-    val profileStrengthScore: Int = 82,
-    val qualifications: List<Qualification> = listOf(
-        Qualification(
-            id = "q1",
-            level = "Class 10 (SSC)",
-            institution = "Modern High School, Pune",
-            boardOrUniversity = "Maharashtra State Board",
-            course = "General Education",
-            specialization = "Science & Mathematics",
-            startYear = "2018",
-            endYear = "2019",
-            status = "Completed",
-            percentageOrCgpa = "89.4%"
-        ),
-        Qualification(
-            id = "q2",
-            level = "Class 12 (HSC)",
-            institution = "Fergusson Junior College, Pune",
-            boardOrUniversity = "Maharashtra State Board",
-            course = "Science Stream",
-            specialization = "Physics, Chemistry, Math, CS",
-            startYear = "2019",
-            endYear = "2021",
-            status = "Completed",
-            percentageOrCgpa = "82.6%"
-        ),
-        Qualification(
-            id = "q3",
-            level = "Undergraduate",
-            institution = "Fergusson College, Pune",
-            boardOrUniversity = "Savitribai Phule Pune University",
-            course = "B.Sc. Computer Science",
-            specialization = "Cybersecurity & Software Engineering",
-            startYear = "2024",
-            endYear = "2027",
-            status = "Pursuing",
-            percentageOrCgpa = "8.8 CGPA",
-            backlogs = 0
-        )
-    ),
-    val skills: List<String> = listOf("C Programming", "Python", "Linux Administration", "Cybersecurity Basics", "Networking Fundamentals", "SQL"),
-    val interests: List<String> = listOf("Cybersecurity", "Cloud Computing", "Earn & Learn Work", "Competitive Programming"),
-    val careerGoals: List<String> = listOf("Cybersecurity Analyst", "Cloud Security Engineer", "System Administrator"),
-    val savedItemIds: Set<String> = setOf("sch_1", "sch_3", "opp_1", "col_1", "crs_2")
-)
+    val currentCollege: String = "",
+    val currentCourse: String = "",
+    val profileStrengthScore: Int = 0,
+    val qualifications: List<Qualification> = emptyList(),
+    val skills: List<String> = emptyList(),
+    val bio: String = "",
+    val interests: List<String> = emptyList(),
+    val careerGoals: List<String> = emptyList(),
+    val savedItemIds: Set<String> = emptySet()
+) {
+    val universityName: String get() = qualifications.lastOrNull()?.boardOrUniversity ?: ""
+    val academicYear: String get() = qualifications.lastOrNull()?.let { "${it.startYear}-${it.endYear}" } ?: ""
+    val stream: String get() = qualifications.lastOrNull()?.specialization ?: ""
+    val educationLevel: String get() = qualifications.lastOrNull()?.level ?: ""
+
+    /**
+     * Extracts crisp, professional 1-2 character uppercase initials from student name.
+     * e.g., "Rohan Salunke" -> "RS", "Pooja" -> "P", "" -> "MH"
+     */
+    val initials: String get() {
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return "MH"
+        val parts = trimmed.split("\\s+".toRegex()).filter { it.isNotBlank() }
+        return when {
+            parts.size >= 2 -> "${parts[0].first()}${parts[1].first()}".uppercase()
+            parts.size == 1 && parts[0].isNotEmpty() -> "${parts[0].take(2)}".uppercase()
+            else -> "MH"
+        }
+    }
+
+    /**
+     * Resolves the active avatar display image target:
+     * 1. Local cached file URI (offline-first, highest speed)
+     * 2. Remote photo URL / Supabase signed URL
+     * 3. null (meaning generate initials avatar)
+     */
+    val activeAvatarImage: String? get() {
+        return when {
+            avatarLocalCacheUri.isNotBlank() -> avatarLocalCacheUri
+            photoUrl.isNotBlank() -> photoUrl
+            else -> null
+        }
+    }
+
+    companion object {
+        fun createEmpty(studentId: String = "MSC-STD-${System.currentTimeMillis() % 100000}", name: String = "", email: String = ""): StudentProfile {
+            return StudentProfile(
+                studentId = studentId,
+                name = name,
+                photoUrl = "",
+                avatarPath = "",
+                avatarUpdatedAt = 0L,
+                avatarSizeBytes = 0L,
+                avatarMimeType = "image/webp",
+                avatarLocalCacheUri = "",
+                dateOfBirth = "",
+                age = 18,
+                gender = "Not Specified",
+                mobile = "",
+                email = email,
+                preferredLanguage = "English",
+                state = "Maharashtra",
+                district = "",
+                taluka = "",
+                localArea = "",
+                category = "General",
+                familyIncomeRange = "Not Specified",
+                disabilityStatus = "No",
+                minorityStatus = "No",
+                currentCollege = "",
+                currentCourse = "",
+                profileStrengthScore = 0,
+                qualifications = emptyList(),
+                skills = emptyList(),
+                bio = "",
+                interests = emptyList(),
+                careerGoals = emptyList(),
+                savedItemIds = emptySet()
+            )
+        }
+    }
+}

@@ -1,6 +1,11 @@
 package com.example.services.ai
 
+import com.example.data.models.*
+import com.example.services.ai.resilience.AiKeyPoolManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -10,7 +15,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-class TeamoRouterProviderAdapter : AIProvider {
+class TeamoRouterProviderAdapter(
+    private val keyPoolManager: AiKeyPoolManager? = null
+) : AIProvider {
     override val name: String = "TeamoRouter AI"
 
     private val client = OkHttpClient.Builder()
@@ -18,7 +25,7 @@ class TeamoRouterProviderAdapter : AIProvider {
         .readTimeout(25, TimeUnit.SECONDS)
         .build()
 
-    private val apiKeys = listOf(
+    private val fallbackApiKeys = listOf(
         "sk-teamo-f9edf12d938f88acebfacaa7e0dced2bfb9876dc3d1bdc71",
         "sk-teamo-98abeda42277dfc872fdef4c3eb03e3d5d848e399dc8f64d"
     )
@@ -30,10 +37,46 @@ class TeamoRouterProviderAdapter : AIProvider {
     )
 
     override suspend fun isAvailable(): Boolean {
-        return apiKeys.any { it.isNotBlank() }
+        val keys = getKeys()
+        return keys.any { it.isNotBlank() }
     }
 
-    override suspend fun generateResponse(request: AIRequest): AIResponse = withContext(Dispatchers.IO) {
+    override fun capabilities(): AiCapabilities {
+        return AiCapabilities(
+            supportsStreaming = true,
+            supportsFunctionCalling = true,
+            supportsVision = true,
+            supportsJsonOutput = true,
+            contextWindowTokens = 128000,
+            supportedTaskTypes = listOf(
+                AiTaskType.FAST_CLASSIFICATION,
+                AiTaskType.STUDENT_CONVERSATION,
+                AiTaskType.TOOL_EXECUTION,
+                AiTaskType.SCHOLARSHIP_RECOMMENDER,
+                AiTaskType.CAREER_ROADMAP
+            )
+        )
+    }
+
+    override suspend fun healthCheck(): ProviderHealth = withContext(Dispatchers.IO) {
+        val start = System.currentTimeMillis()
+        return@withContext try {
+            if (isAvailable()) {
+                ProviderHealth(providerName = name, isAvailable = true, latencyMs = System.currentTimeMillis() - start, message = "Ready")
+            } else {
+                ProviderHealth(providerName = name, isAvailable = false, latencyMs = 0, message = "No valid Teamo keys")
+            }
+        } catch (e: Exception) {
+            ProviderHealth(providerName = name, isAvailable = false, latencyMs = System.currentTimeMillis() - start, message = e.localizedMessage ?: "Error")
+        }
+    }
+
+    private fun getKeys(): List<String> {
+        val pooled = keyPoolManager?.getHealthyKeys("TEAMOROUTER")?.map { it.apiKey }
+        return if (!pooled.isNullOrEmpty()) pooled else fallbackApiKeys
+    }
+
+    override suspend fun generate(request: AiRequest): com.example.data.models.AiResponse = withContext(Dispatchers.IO) {
         val fullPrompt = if (!request.studentContext.isNullOrBlank()) {
             "Student Context:\n${request.studentContext}\n\nUser Question: ${request.prompt}"
         } else {
@@ -41,8 +84,9 @@ class TeamoRouterProviderAdapter : AIProvider {
         }
 
         var lastException: Exception? = null
+        val keys = getKeys()
 
-        for (key in apiKeys) {
+        for (key in keys) {
             for (model in modelsToTry) {
                 try {
                     val jsonBody = JSONObject().apply {
@@ -72,6 +116,7 @@ class TeamoRouterProviderAdapter : AIProvider {
                     val bodyStr = resp.body?.string() ?: ""
 
                     if (!resp.isSuccessful) {
+                        keyPoolManager?.reportKeyFailure("TEAMOROUTER", key)
                         throw RuntimeException("TeamoRouter HTTP ${resp.code} ($model): $bodyStr")
                     }
 
@@ -82,11 +127,13 @@ class TeamoRouterProviderAdapter : AIProvider {
                         val messageObj = firstChoice.optJSONObject("message")
                         val contentText = messageObj?.optString("content") ?: ""
                         if (contentText.isNotBlank()) {
-                            return@withContext AIResponse(
+                            keyPoolManager?.reportKeySuccess("TEAMOROUTER", key)
+                            return@withContext com.example.data.models.AiResponse(
                                 text = contentText.trim(),
                                 providerName = name,
                                 modelName = model,
-                                isFallback = false
+                                isFallback = false,
+                                taskType = request.taskType
                             )
                         }
                     }
@@ -99,4 +146,20 @@ class TeamoRouterProviderAdapter : AIProvider {
 
         throw lastException ?: RuntimeException("All TeamoRouter keys and models failed")
     }
+
+    override suspend fun stream(request: AiRequest): Flow<AiStreamEvent> = flow {
+        emit(AiStreamEvent.Token("Processing via TeamoRouter...\n"))
+        try {
+            val resp = generate(request)
+            val words = resp.text.split(" ")
+            for (chunk in words.chunked(3)) {
+                emit(AiStreamEvent.Token(chunk.joinToString(" ") + " "))
+                kotlinx.coroutines.delay(20)
+            }
+            emit(AiStreamEvent.Completed(resp))
+        } catch (e: Exception) {
+            emit(AiStreamEvent.Error(e.message ?: "Streaming error"))
+        }
+    }.flowOn(Dispatchers.IO)
 }
+

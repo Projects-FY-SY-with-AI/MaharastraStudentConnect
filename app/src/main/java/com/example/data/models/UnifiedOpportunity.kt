@@ -1,20 +1,21 @@
 package com.example.data.models
 
-enum class OpportunityType {
-    SCHOLARSHIP,
-    COLLEGE_NOTICE,
-    EXAM_NOTICE,
-    PLACEMENT,
-    INTERNSHIP,
-    EARN_AND_LEARN,
-    PART_TIME_JOB,
-    COURSE_ADMISSION,
-    SKILL_PROGRAM,
-    CERTIFICATION,
-    COMPETITION,
-    GOVERNMENT_SCHEME,
-    EVENT,
-    CAREER_RECOMMENDATION
+enum class OpportunityType(val displayName: String) {
+    SCHOLARSHIP("Scholarship & Financial Aid"),
+    COLLEGE_NOTICE("College Notice & Circular"),
+    EXAM_NOTICE("Exam & Hall Ticket Notice"),
+    PLACEMENT("Campus Placement"),
+    JOB("Full-Time Job"),
+    INTERNSHIP("Internship & Traineeship"),
+    EARN_AND_LEARN("Earn & Learn Scheme"),
+    PART_TIME_JOB("Part-Time Job"),
+    COURSE_ADMISSION("Course Admission"),
+    SKILL_PROGRAM("Skill Development Track"),
+    CERTIFICATION("Technical Certification"),
+    COMPETITION("Hackathon & Competition"),
+    GOVERNMENT_SCHEME("Government Student Scheme"),
+    EVENT("Workshop & Conference"),
+    CAREER_RECOMMENDATION("Career Recommendation")
 }
 
 enum class UnifiedPriorityLevel {
@@ -60,7 +61,7 @@ data class UnifiedOpportunity(
     val requiredSkills: List<String> = emptyList(),
     val eligibility: List<String> = emptyList(),
     val actionRequired: String? = null,
-    val applicationUrl: String = "https://mahasconnect.gov.in",
+    val applicationUrl: String = "https://mahadbt.maharashtra.gov.in",
     val image: String? = null,
     val relevanceScore: Int = 85,
     val priorityScore: Int = 75,
@@ -71,5 +72,7 @@ data class UnifiedOpportunity(
     val lifecycleState: OpportunityLifecycleState = OpportunityLifecycleState.DISCOVERED,
     val rawCategory: String = "",
     val estimatedBenefit: String? = null,
-    val contactEmail: String? = null
+    val contactEmail: String? = null,
+    val provenance: OpportunityProvenance = OpportunityProvenance(),
+    val riskAssessment: OpportunityRiskAssessment = OpportunityRiskAssessment(opportunityId = id)
 )

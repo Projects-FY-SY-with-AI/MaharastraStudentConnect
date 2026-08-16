@@ -95,7 +95,7 @@ object OpportunityMappers {
             requiredSkills = opportunity.requiredSkills,
             estimatedBenefit = opportunity.earnings,
             contactEmail = opportunity.contactEmail,
-            applicationUrl = "https://mahasconnect.gov.in/opportunities/${opportunity.id}",
+            applicationUrl = "https://apprenticeshipindia.gov.in/candidate-portal",
             relevanceScore = opportunity.matchPercentage,
             matchReasons = listOf("✓ Matches skills (${opportunity.requiredSkills.take(2).joinToString(", ")})", "✓ Located in ${opportunity.district} (${opportunity.distanceKm} km away)"),
             lifecycleState = if (context.preferenceSignals.savedItemIds.contains(opportunity.id)) OpportunityLifecycleState.SAVED else OpportunityLifecycleState.DISCOVERED

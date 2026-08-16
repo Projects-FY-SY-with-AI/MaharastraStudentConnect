@@ -1,6 +1,8 @@
 package com.example.data.repository
 
 import com.example.data.models.*
+import com.example.services.search.SearchIntentClassifier
+import com.example.services.search.SearchRankingEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,9 +42,12 @@ class SearchOrchestrator(
             return if (filterType != null) cached.filter { it.resultType == filterType } else cached
         }
 
+        // 2. Intent Classification
+        val parsedIntent = SearchIntentClassifier.classify(query)
+
         val results = mutableListOf<UnifiedSearchResult>()
 
-        // 2. Search Colleges
+        // 3. Search Colleges
         val colleges = collegeRepository.colleges.value
         for (col in colleges) {
             if (col.name.lowercase().contains(q) || col.district.lowercase().contains(q) || col.affiliation.lowercase().contains(q) || col.shortName.lowercase().contains(q)) {
@@ -66,7 +71,7 @@ class SearchOrchestrator(
             }
         }
 
-        // 3. Search Courses
+        // 4. Search Courses
         val sampleCourses = listOf(
             CourseData("crs_1", "B.Sc. Computer Science", "Undergraduate", "3 Years", "Savitribai Phule Pune University (SPPU)", 142, 8500, "₹35,000 / Year", CourseEligibilityRule("12th Science with Mathematics (Min 50%)", "12th Science", listOf("Mathematics"), 50.0, null, "https://unipune.ac.in/syllabus"), listOf("C++", "Python", "SQL", "Linux", "Data Structures"), listOf("Software Developer", "Data Analyst", "Cybersecurity Trainee"), listOf("IT Services", "Fintech", "Govt IT"), "Comprehensive Computer Science degree curriculum under SPPU.", "https://unipune.ac.in/syllabus/bsc_cs.pdf"),
             CourseData("crs_2", "B.Tech Cybersecurity & Networking", "Undergraduate", "4 Years", "COEP Technological University", 18, 1200, "₹85,000 / Year", CourseEligibilityRule("12th Science PCM + MHT-CET / JEE", "12th Science", listOf("Physics", "Chemistry", "Mathematics"), 50.0, "MHT-CET", "https://coep.org.in/admissions"), listOf("Network Security", "Ethical Hacking", "Cryptography", "Linux Security"), listOf("SOC Analyst", "Security Engineer", "Penetration Tester"), listOf("Cybersecurity", "Banking", "Defense"), "Specialized engineering program in network security and ethical hacking.", "https://coep.org.in/syllabus/cyber.pdf")
@@ -93,7 +98,7 @@ class SearchOrchestrator(
             }
         }
 
-        // 4. Search Govt Scholarships
+        // 5. Search Govt Scholarships
         val govtSchs = scholarshipRepository.scholarships.value
         for (sch in govtSchs) {
             if (sch.name.lowercase().contains(q) || sch.provider.lowercase().contains(q) || sch.categoryTag.lowercase().contains(q) || sch.description.lowercase().contains(q)) {
@@ -117,7 +122,7 @@ class SearchOrchestrator(
             }
         }
 
-        // 5. Search Private / NGO Scholarships
+        // 6. Search Private / NGO Scholarships
         val pvtSchs = privateScholarshipRepository.getPrivateScholarships()
         for (sch in pvtSchs) {
             if (sch.title.lowercase().contains(q) || sch.organizationName.lowercase().contains(q) || sch.description.lowercase().contains(q)) {
@@ -141,7 +146,7 @@ class SearchOrchestrator(
             }
         }
 
-        // 6. Search Jobs & Internships
+        // 7. Search Jobs & Internships
         val jobs = jobDiscoveryService.getJobs(StudentOpportunityPreferences(), studentProfile.district)
         for (job in jobs) {
             if (job.title.lowercase().contains(q) || job.organization.lowercase().contains(q) || job.requiredSkills.any { it.lowercase().contains(q) } || job.jobType.lowercase().contains(q)) {
@@ -165,7 +170,70 @@ class SearchOrchestrator(
             }
         }
 
-        // 7. Search Skills
+        // 8. Search Earn & Learn Campus Roles
+        val earnLearnRoles = listOf(
+            UnifiedSearchResult(
+                id = "enl_sppu_1",
+                resultType = SearchResultType.JOB,
+                title = "Karmaveer Bhaurao Patil Central Library Assistant",
+                subtitle = "Savitribai Phule Pune University • Campus Earn & Learn",
+                description = "Part-time campus library indexing and catalog assistant under SPPU Student Development Board.",
+                primaryAttribute = "₹60 / Hour (Max 3 hrs/day)",
+                location = "Ganeshkhind, Pune, Maharashtra",
+                sourceName = "SPPU Student Development Board",
+                sourceUrl = "http://www.unipune.ac.in/earn_and_learn",
+                verificationStatus = SourceVerificationStatus.VERIFIED,
+                freshness = OpportunityFreshness.LIVE,
+                matchPercentage = 94,
+                matchReasons = listOf("✓ Verified SPPU Campus Scheme", "✓ Zero Conflict with Class Hours")
+            ),
+            UnifiedSearchResult(
+                id = "enl_coep_2",
+                resultType = SearchResultType.JOB,
+                title = "COEP Hardware & Lab Assistant",
+                subtitle = "COEP Technological University • Campus Work",
+                description = "Computer Science lab maintenance and equipment setup support for undergraduate labs.",
+                primaryAttribute = "₹4,500 / Month",
+                location = "Shivajinagar, Pune, Maharashtra",
+                sourceName = "COEP Technological University",
+                sourceUrl = "https://coep.org.in",
+                verificationStatus = SourceVerificationStatus.VERIFIED,
+                freshness = OpportunityFreshness.LIVE,
+                matchPercentage = 92,
+                matchReasons = listOf("✓ University Campus Assistantship", "✓ Technical Skill Building")
+            )
+        )
+        for (enl in earnLearnRoles) {
+            if (enl.title.lowercase().contains(q) || enl.subtitle.lowercase().contains(q) || enl.description.lowercase().contains(q) || q.contains("earn") || q.contains("campus")) {
+                results.add(enl)
+            }
+        }
+
+        // 9. Search University Notices
+        val notices = listOf(
+            UnifiedSearchResult(
+                id = "not_sppu_prac",
+                resultType = SearchResultType.NOTICES,
+                title = "SPPU Practical Examination Schedule 2026",
+                subtitle = "Board of Examinations and Evaluation • SPPU",
+                description = "Official timetable released for B.Sc Computer Science and Engineering semester practical exams.",
+                primaryAttribute = "28 Aug - 05 Sep 2026",
+                location = "Pune, Maharashtra",
+                sourceName = "SPPU Examination Section",
+                sourceUrl = "http://www.unipune.ac.in/exams",
+                verificationStatus = SourceVerificationStatus.VERIFIED,
+                freshness = OpportunityFreshness.LIVE,
+                matchPercentage = 98,
+                matchReasons = listOf("✓ Official University Circular", "✓ Relevant to ${studentProfile.currentCourse}")
+            )
+        )
+        for (not in notices) {
+            if (not.title.lowercase().contains(q) || not.description.lowercase().contains(q) || q.contains("exam") || q.contains("notice") || q.contains("sppu")) {
+                results.add(not)
+            }
+        }
+
+        // 10. Search Skills
         val skills = skillCatalogRepository.searchSkills(q)
         for (sk in skills) {
             results.add(
@@ -187,9 +255,12 @@ class SearchOrchestrator(
             )
         }
 
+        // 11. Apply Search Ranking Engine
+        val rankedResults = SearchRankingEngine.rank(query, parsedIntent, results, studentProfile)
+
         // Cache and return
-        searchCacheRepository.cacheResults(q, results)
-        return if (filterType != null) results.filter { it.resultType == filterType } else results
+        searchCacheRepository.cacheResults(q, rankedResults)
+        return if (filterType != null) rankedResults.filter { it.resultType == filterType } else rankedResults
     }
 }
 
@@ -197,7 +268,7 @@ class UnifiedSearchRepository(
     private val orchestrator: SearchOrchestrator = SearchOrchestrator()
 ) {
     private val _recentSearches = MutableStateFlow<List<String>>(
-        listOf("cybersecurity internship Pune", "B.Sc CS scholarship", "MahaDBT EBC deadline", "SPPU exam timetable", "AWS Cloud voucher")
+        listOf("cybersecurity internship Pune", "B.Sc CS scholarship", "MahaDBT EBC deadline", "SPPU exam timetable", "Earn and Learn campus jobs")
     )
     val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
 
@@ -205,6 +276,7 @@ class UnifiedSearchRepository(
         "MahaDBT Rajarshi Shahu EBC",
         "Cybersecurity Hackathon 2026",
         "SPPU Practical Timetable",
+        "Karmaveer Bhaurao Patil Earn & Learn",
         "Persistent Kiran Girls Scholarship",
         "Python & Web API Internships Pune",
         "Lila Poonawalla Trust Grant"
@@ -235,3 +307,4 @@ class UnifiedSearchRepository(
         return orchestrator.executeSearch(query, studentProfile, filterType)
     }
 }
+

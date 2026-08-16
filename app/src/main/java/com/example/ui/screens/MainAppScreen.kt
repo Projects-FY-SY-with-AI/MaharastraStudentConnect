@@ -15,15 +15,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import com.example.data.models.College
-import com.example.data.models.Opportunity
-import com.example.data.models.Scholarship
-import com.example.data.models.SearchResultType
-import com.example.data.models.StudentProfile
+import com.example.data.models.*
+import com.example.data.repository.OrganizationRepository
 import com.example.data.repository.StudentRepository
+import com.example.services.mode.AccountRoleMode
+import com.example.services.mode.AppModeManager
 import com.example.services.network.NetworkMonitor
 import com.example.services.network.NetworkState
 import com.example.ui.components.*
@@ -54,7 +54,24 @@ enum class NavigationTab(val title: String) {
     UNIFIED_CALENDAR("Calendar"),
     RESUME_BUILDER("Resume Builder"),
     MY_PROGRESS("Progress"),
-    APPLICATION_DETAIL("Application Detail")
+    APPLICATION_DETAIL("Application Detail"),
+    ORGANIZATIONS("Verified Organizations"),
+    ORGANIZATION_WORKSPACE("Organization Workspace"),
+    SAFETY_CENTER("Safety Center"),
+    PLATFORM_ADMIN("Platform Admin"),
+    APPLICATION_MESSAGING("Messages"),
+    TRUSTED_OPPORTUNITY_PREFERENCES("Job Preferences"),
+    INTELLIGENCE_EXPLORER("Intelligence"),
+    INTELLIGENCE_PREFERENCES("Intelligence Preferences"),
+    DATA_NETWORK_HUB("Data Network Hub"),
+    ACCOUNT_SECURITY("Account Security"),
+    PRIVACY_CONTROL("Privacy Control"),
+    SECURITY_OPERATIONS("Security Operations"),
+    PLATFORM_HEALTH("Platform Operations Center"),
+    PERFORMANCE_SETTINGS("Data Saver & Performance"),
+    AI_COPILOT("Mitra AI Copilot"),
+    APPEARANCE("Appearance & Themes"),
+    ABOUT_MSC("About MSC & Creator")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,10 +81,19 @@ fun MainAppScreen(
     deepLinkId: String? = null
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val authService = remember { com.example.services.auth.DefaultAuthService(context) }
+    val authState by authService.authState.collectAsState()
+
     val networkMonitor = remember { NetworkMonitor(context) }
     val networkState by networkMonitor.networkState.collectAsState()
 
     val repository = remember { StudentRepository() }
+    val orgRepository = remember { OrganizationRepository() }
+    val trustedRepository = remember { com.example.data.repository.TrustedOpportunityRepository.getInstance(context) }
+    val realWorldIngestionPipeline = remember { com.example.services.ingestion.RealWorldDataIngestionPipeline() }
+    val platformSecurityRepository = remember { com.example.services.security.PlatformSecurityRepository() }
+    val productionOpsRepository = remember { com.example.services.performance.ProductionOperationsRepository.getInstance(context) }
 
     var studentProfile by remember { mutableStateOf(repository.getStudentProfile()) }
     var scholarships by remember { mutableStateOf(repository.getScholarships()) }
@@ -75,13 +101,42 @@ fun MainAppScreen(
     var opportunities by remember { mutableStateOf(repository.getOpportunities()) }
     var skillCourses by remember { mutableStateOf(repository.getSkillCourses()) }
 
-    var savedScholarshipIds by remember { mutableStateOf(setOf("sch_1", "sch_2")) }
-    var savedCollegeIds by remember { mutableStateOf(setOf("col_1")) }
-    var savedOpportunityIds by remember { mutableStateOf(setOf("opp_1")) }
-    var reminderScholarshipIds by remember { mutableStateOf(setOf("sch_1")) }
+    // Phase 10: Verified Organization Network State
+    var organizations by remember { mutableStateOf(orgRepository.getOrganizations()) }
+    var activeOrgId by remember { mutableStateOf(AppModeManager.activeOrganizationId ?: "org_cummins_pune") }
+    val activeOrganization = remember(organizations, activeOrgId) {
+        organizations.find { it.id == activeOrgId } ?: organizations.first()
+    }
+    var orgApplications by remember { mutableStateOf(orgRepository.getApplications(activeOrgId)) }
+    var orgMembers by remember { mutableStateOf(orgRepository.getMembers(activeOrgId)) }
+    var orgAuditLogs by remember { mutableStateOf(orgRepository.getAuditLogs(activeOrgId)) }
+
+    // Dialog & Flow States for Phase 10
+    var showAccountModeSwitcher by remember { mutableStateOf(false) }
+    var showOrgPublisherWizard by remember { mutableStateOf(false) }
+    var showOrgApplicationsInbox by remember { mutableStateOf(false) }
+    var showOrgTeamManagement by remember { mutableStateOf(false) }
+    var showOrgOnboarding by remember { mutableStateOf(false) }
+    var selectedOrgProfile by remember { mutableStateOf<Organization?>(null) }
+    var opportunityForConsentApply by remember { mutableStateOf<Opportunity?>(null) }
+    var opportunityForReport by remember { mutableStateOf<Opportunity?>(null) }
+
+    var savedScholarshipIds by remember { mutableStateOf(setOf<String>()) }
+    var savedCollegeIds by remember { mutableStateOf(setOf<String>()) }
+    var savedOpportunityIds by remember { mutableStateOf(setOf<String>()) }
+    var reminderScholarshipIds by remember { mutableStateOf(setOf<String>()) }
 
     var currentTab by remember { mutableStateOf(NavigationTab.FOR_YOU) }
     var isDarkTheme by remember { mutableStateOf(true) }
+
+    // Navigation Drawer State
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+
+    // Dialog & Modal States
+    var showMitraAiDialog by remember { mutableStateOf(false) }
+    var showOnboardingWizard by remember { mutableStateOf(false) }
+    var showGlobalSearchDialog by remember { mutableStateOf(false) }
+    var showPostOpportunityDialog by remember { mutableStateOf(false) }
 
     // Phase 8 State & Engines
     var selectedScholarshipDetail by remember { mutableStateOf<Scholarship?>(null) }
@@ -89,157 +144,72 @@ fun MainAppScreen(
     var selectedOpportunityDetail by remember { mutableStateOf<Opportunity?>(null) }
     var compareCollegesList by remember { mutableStateOf<List<College>?>(null) }
 
-    var studentJourneys by remember {
-        mutableStateOf(
-            listOf(
-                com.example.data.models.StudentApplicationJourney(
-                    id = "j_1",
-                    studentId = studentProfile.studentId,
-                    opportunityId = "sch_1",
-                    opportunityTitle = "Rajarshi Chhatrapati Shahu Maharaj Merit Scholarship",
-                    opportunityType = com.example.data.models.JourneyCategory.SCHOLARSHIP,
-                    organizationName = "Higher & Technical Education Dept, GoM",
-                    status = com.example.data.models.ApplicationJourneyStatus.PREPARING,
-                    deadline = "25 Aug 2026",
-                    isActionRequired = true,
-                    completionPercentage = 75,
-                    notes = "Reference No: MH-SCH-2026-8812. Income certificate uploaded."
-                ),
-                com.example.data.models.StudentApplicationJourney(
-                    id = "j_2",
-                    studentId = studentProfile.studentId,
-                    opportunityId = "opp_1",
-                    opportunityTitle = "Junior Cybersecurity Analyst Internship",
-                    opportunityType = com.example.data.models.JourneyCategory.INTERNSHIP,
-                    organizationName = "CyberShield India (Pune District)",
-                    status = com.example.data.models.ApplicationJourneyStatus.INTERVIEW,
-                    deadline = "30 Aug 2026",
-                    isActionRequired = true,
-                    completionPercentage = 85,
-                    nextActionDate = "28 Aug 2026"
-                ),
-                com.example.data.models.StudentApplicationJourney(
-                    id = "j_3",
-                    studentId = studentProfile.studentId,
-                    opportunityId = "opp_2",
-                    opportunityTitle = "State Digital Agri-Tech Project Assistant",
-                    opportunityType = com.example.data.models.JourneyCategory.JOB,
-                    organizationName = "Dept of Rural Development, Maharashtra",
-                    status = com.example.data.models.ApplicationJourneyStatus.SUBMITTED,
-                    deadline = "15 Sep 2026",
-                    isActionRequired = false,
-                    completionPercentage = 100,
-                    resultDate = "01 Oct 2026"
-                )
-            )
-        )
-    }
-
+    var studentJourneys by remember { mutableStateOf<List<com.example.data.models.StudentApplicationJourney>>(emptyList()) }
     var selectedJourney by remember { mutableStateOf<com.example.data.models.StudentApplicationJourney?>(null) }
-
-    var studentSkills by remember {
-        mutableStateOf(
-            listOf(
-                com.example.data.models.StudentSkillItem(
-                    studentId = studentProfile.studentId,
-                    skillName = "Linux Administration",
-                    category = "Technology",
-                    domain = "Cybersecurity",
-                    proficiency = com.example.data.models.SkillProficiencyLevel.INTERMEDIATE
-                ),
-                com.example.data.models.StudentSkillItem(
-                    studentId = studentProfile.studentId,
-                    skillName = "Python Programming",
-                    category = "Technology",
-                    domain = "Software Development",
-                    proficiency = com.example.data.models.SkillProficiencyLevel.ADVANCED
-                ),
-                com.example.data.models.StudentSkillItem(
-                    studentId = studentProfile.studentId,
-                    skillName = "SQL & Database Design",
-                    category = "Technology",
-                    domain = "Data Science & AI",
-                    proficiency = com.example.data.models.SkillProficiencyLevel.INTERMEDIATE
-                )
-            )
-        )
-    }
+    var studentSkills by remember { mutableStateOf<List<com.example.data.models.StudentSkillItem>>(emptyList()) }
 
     var careerProfile by remember {
         mutableStateOf(
             com.example.data.models.StudentCareerProfile(
                 studentId = studentProfile.studentId,
-                careerGoals = listOf("Cybersecurity Analyst", "Cloud Computing"),
-                targetRoles = listOf("Junior Security Analyst", "Linux System Administrator"),
-                targetIndustries = listOf("IT Services", "Government Tech"),
-                preferredLocations = listOf("Pune", "Mumbai", "Remote")
+                careerGoals = emptyList(),
+                targetRoles = emptyList(),
+                targetIndustries = emptyList(),
+                preferredLocations = listOf("Maharashtra")
             )
         )
     }
 
-    var studentResumes by remember {
-        mutableStateOf(
-            listOf(
-                com.example.data.models.ResumeProfile(
-                    studentId = studentProfile.studentId,
-                    title = "Cybersecurity Targeted Resume",
-                    fullName = studentProfile.name,
-                    email = studentProfile.email,
-                    phone = studentProfile.mobile,
-                    location = "${studentProfile.district}, Maharashtra",
-                    careerObjective = "Targeting an entry-level position in Cybersecurity and Network Defense.",
-                    educationSummary = "${studentProfile.currentCourse} (${studentProfile.currentCollege})",
-                    selectedSkills = listOf("Linux Administration", "Python Programming", "Network Security"),
-                    projectsText = "1. Student Portal Android App - Kotlin & Jetpack Compose\n2. Network Traffic Analyzer - Python Scapy",
-                    certificationsText = "NPTEL Certificate in Computer Networks",
-                    experienceText = "Academic Projects & College Technical Club Coordinator"
+    var studentResumes by remember { mutableStateOf<List<com.example.data.models.ResumeProfile>>(emptyList()) }
+    var calendarEvents by remember { mutableStateOf<List<com.example.data.models.StudentCalendarEvent>>(emptyList()) }
+    var applicationNotesMap by remember { mutableStateOf<Map<String, List<com.example.data.models.ApplicationNote>>>(emptyMap()) }
+
+    // Sync profile with authenticated user when auth state changes
+    LaunchedEffect(authState) {
+        val auth = authState
+        if (auth is AuthState.Authenticated) {
+            val user = auth.user
+            platformSecurityRepository.sessionManager.initializeSessionForUser(user.id)
+            if (studentProfile.name.isBlank() || studentProfile.email.isBlank()) {
+                val updated = studentProfile.copy(
+                    studentId = user.id,
+                    name = user.fullName,
+                    email = user.email
                 )
-            )
-        )
+                studentProfile = updated
+                repository.updateProfile(updated)
+            }
+            val isProfileIncomplete = studentProfile.name.isBlank() || 
+                studentProfile.name.contains("@") || 
+                studentProfile.name.startsWith("guest.", ignoreCase = true) ||
+                auth.accountState == UserAccountState.AUTHENTICATED_NEW_USER
+            if (isProfileIncomplete) {
+                showOnboardingWizard = true
+            }
+        }
     }
 
-    var calendarEvents by remember {
-        mutableStateOf(
-            listOf(
-                com.example.data.models.StudentCalendarEvent(
-                    studentId = studentProfile.studentId,
-                    title = "Rajarshi Shahu Maharaj Scholarship Due",
-                    category = com.example.data.models.CalendarEventType.SCHOLARSHIP,
-                    dateIso = "2026-08-25",
-                    isUrgent = true
-                ),
-                com.example.data.models.StudentCalendarEvent(
-                    studentId = studentProfile.studentId,
-                    title = "CyberShield Technical Interview",
-                    category = com.example.data.models.CalendarEventType.INTERVIEW,
-                    dateIso = "2026-08-28",
-                    isUrgent = true
-                ),
-                com.example.data.models.StudentCalendarEvent(
-                    studentId = studentProfile.studentId,
-                    title = "SPPU Mid-Semester Practical Exam",
-                    category = com.example.data.models.CalendarEventType.EXAM,
-                    dateIso = "2026-08-28",
-                    isUrgent = true,
-                    isConflict = true,
-                    conflictNotes = "Collision with CyberShield Interview on 2026-08-28!"
+    if (authState !is AuthState.Authenticated) {
+        AuthScreen(
+            authService = authService,
+            onAuthSuccess = { authUser ->
+                platformSecurityRepository.sessionManager.initializeSessionForUser(authUser.id)
+                val updated = studentProfile.copy(
+                    studentId = authUser.id,
+                    name = authUser.fullName,
+                    email = authUser.email
                 )
-            )
+                studentProfile = updated
+                repository.updateProfile(updated)
+                val needsMandatorySetup = authUser.accountState == UserAccountState.AUTHENTICATED_NEW_USER || 
+                    authUser.fullName.isBlank() || 
+                    authUser.fullName.contains("@")
+                if (needsMandatorySetup) {
+                    showOnboardingWizard = true
+                }
+            }
         )
-    }
-
-    var applicationNotesMap by remember {
-        mutableStateOf(
-            mapOf(
-                "j_1" to listOf(
-                    com.example.data.models.ApplicationNote(
-                        applicationId = "j_1",
-                        studentId = studentProfile.studentId,
-                        content = "MahAadhaar portal verification code generated: #MH8812."
-                    )
-                )
-            )
-        )
+        return
     }
 
     // Deep link handling
@@ -257,16 +227,6 @@ fun MainAppScreen(
             }
         }
     }
-
-    // Navigation Drawer State
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val coroutineScope = rememberCoroutineScope()
-
-    // Dialog & Modal States
-    var showMitraAiDialog by remember { mutableStateOf(false) }
-    var showOnboardingWizard by remember { mutableStateOf(false) }
-    var showGlobalSearchDialog by remember { mutableStateOf(false) }
-    var showPostOpportunityDialog by remember { mutableStateOf(false) }
 
     AppSidebarDrawer(
         studentProfile = studentProfile,
@@ -287,7 +247,7 @@ fun MainAppScreen(
             topBar = {
                 Column {
                     HeaderBar(
-                        title = "MSC",
+                        title = if (AppModeManager.activeAccountMode == AccountRoleMode.ORGANIZATION) "MSC Publisher" else "MSC",
                         locationDistrict = studentProfile.district,
                         locationTaluka = studentProfile.taluka,
                         unreadCount = 3,
@@ -297,6 +257,7 @@ fun MainAppScreen(
                         onNotificationClick = { currentTab = NavigationTab.DEADLINES },
                         onThemeToggle = { isDarkTheme = !isDarkTheme },
                         onProfileClick = { currentTab = NavigationTab.PROFILE },
+                        onRoleSwitchClick = { showAccountModeSwitcher = true },
                         onMenuToggle = {
                             coroutineScope.launch { drawerState.open() }
                         }
@@ -306,8 +267,8 @@ fun MainAppScreen(
             },
         bottomBar = {
             NavigationBar(
-                containerColor = SophisticatedDarkNavBg,
-                contentColor = PrimaryBlue,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary,
                 tonalElevation = 8.dp,
                 modifier = Modifier.testTag("bottom_navigation_bar")
             ) {
@@ -315,35 +276,35 @@ fun MainAppScreen(
                     selected = currentTab == NavigationTab.FOR_YOU,
                     onClick = { currentTab = NavigationTab.FOR_YOU },
                     icon = { Icon(if (currentTab == NavigationTab.FOR_YOU) Icons.Default.AutoAwesome else Icons.Outlined.AutoAwesome, contentDescription = "For You") },
-                    label = { Text("For You", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                    label = { Text("Home", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.testTag("nav_for_you")
                 )
                 NavigationBarItem(
                     selected = currentTab == NavigationTab.EXPLORE,
                     onClick = { currentTab = NavigationTab.EXPLORE },
-                    icon = { Icon(if (currentTab == NavigationTab.EXPLORE) Icons.Default.Explore else Icons.Outlined.Explore, contentDescription = "Explore") },
-                    label = { Text("Explore", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                    icon = { Icon(if (currentTab == NavigationTab.EXPLORE) Icons.Default.Explore else Icons.Outlined.Explore, contentDescription = "Discover") },
+                    label = { Text("Discover", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.testTag("nav_explore")
-                )
-                NavigationBarItem(
-                    selected = currentTab == NavigationTab.MY_JOURNEY,
-                    onClick = { currentTab = NavigationTab.MY_JOURNEY },
-                    icon = { Icon(if (currentTab == NavigationTab.MY_JOURNEY) Icons.Default.Map else Icons.Outlined.Map, contentDescription = "My Journey") },
-                    label = { Text("My Journey", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
-                    modifier = Modifier.testTag("nav_my_journey")
                 )
                 NavigationBarItem(
                     selected = currentTab == NavigationTab.OPPORTUNITIES,
                     onClick = { currentTab = NavigationTab.OPPORTUNITIES },
                     icon = { Icon(if (currentTab == NavigationTab.OPPORTUNITIES) Icons.Default.Work else Icons.Outlined.Work, contentDescription = "Opportunities") },
-                    label = { Text("Opportunities", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                    label = { Text("Opportunities", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.testTag("nav_opportunities")
+                )
+                NavigationBarItem(
+                    selected = currentTab == NavigationTab.MY_JOURNEY,
+                    onClick = { currentTab = NavigationTab.MY_JOURNEY },
+                    icon = { Icon(if (currentTab == NavigationTab.MY_JOURNEY) Icons.Default.Map else Icons.Outlined.Map, contentDescription = "Journey") },
+                    label = { Text("Journey", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.testTag("nav_my_journey")
                 )
                 NavigationBarItem(
                     selected = currentTab == NavigationTab.MORE,
                     onClick = { currentTab = NavigationTab.MORE },
                     icon = { Icon(if (currentTab == NavigationTab.MORE) Icons.Default.Menu else Icons.Outlined.Menu, contentDescription = "More") },
-                    label = { Text("More", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                    label = { Text("More", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.testTag("nav_more")
                 )
             }
@@ -351,8 +312,8 @@ fun MainAppScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showMitraAiDialog = true },
-                containerColor = PrimaryBlue,
-                contentColor = Color.White,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.testTag("mitra_fab_btn")
             ) {
@@ -412,14 +373,128 @@ fun MainAppScreen(
                     onNavigateToSkills = { currentTab = NavigationTab.SKILL_EXPLORER },
                     onNavigateToDeadlines = { currentTab = NavigationTab.DEADLINES },
                     onNavigateToSearch = { currentTab = NavigationTab.UNIFIED_SEARCH },
-                    onNavigateToOpportunityPreferences = { currentTab = NavigationTab.OPPORTUNITY_PREFERENCES },
+                    onNavigateToOpportunityPreferences = { currentTab = NavigationTab.TRUSTED_OPPORTUNITY_PREFERENCES },
                     onNavigateToNotificationPreferences = { currentTab = NavigationTab.NOTIFICATION_PREFERENCES },
-                    onNavigateToMitraAi = { showMitraAiDialog = true },
-                    onNavigateToProfile = { currentTab = NavigationTab.PROFILE }
+                    onNavigateToMitraAi = { currentTab = NavigationTab.AI_COPILOT },
+                    onNavigateToProfile = { currentTab = NavigationTab.PROFILE },
+                    onNavigateToAppearance = { currentTab = NavigationTab.APPEARANCE },
+                    onNavigateToAboutMsc = { currentTab = NavigationTab.ABOUT_MSC },
+                    onNavigateToOrganizations = { currentTab = NavigationTab.ORGANIZATIONS },
+                    onSwitchToOrganizationWorkspace = {
+                        AppModeManager.switchAccountRole(AccountRoleMode.ORGANIZATION, activeOrgId)
+                        currentTab = NavigationTab.ORGANIZATION_WORKSPACE
+                    },
+                    onRegisterOrganization = { showOrgOnboarding = true },
+                    onNavigateToSafetyCenter = { currentTab = NavigationTab.SAFETY_CENTER },
+                    onNavigateToPlatformAdmin = { currentTab = NavigationTab.PLATFORM_ADMIN },
+                    onNavigateToMessages = { currentTab = NavigationTab.APPLICATION_MESSAGING },
+                    onNavigateToIntelligenceExplorer = { currentTab = NavigationTab.INTELLIGENCE_EXPLORER },
+                    onNavigateToIntelligencePreferences = { currentTab = NavigationTab.INTELLIGENCE_PREFERENCES },
+                    onNavigateToDataNetworkHub = { currentTab = NavigationTab.DATA_NETWORK_HUB },
+                    onNavigateToAccountSecurity = { currentTab = NavigationTab.ACCOUNT_SECURITY },
+                    onNavigateToPrivacyControl = { currentTab = NavigationTab.PRIVACY_CONTROL },
+                    onNavigateToSecurityOperations = { currentTab = NavigationTab.SECURITY_OPERATIONS },
+                    onNavigateToPlatformHealth = { currentTab = NavigationTab.PLATFORM_HEALTH },
+                    onNavigateToPerformanceSettings = { currentTab = NavigationTab.PERFORMANCE_SETTINGS }
+                )
+
+                NavigationTab.APPEARANCE -> AppearanceScreen(
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.ABOUT_MSC -> AboutMscScreen(
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.PLATFORM_HEALTH -> PlatformHealthDashboardScreen(
+                    operationsRepository = productionOpsRepository,
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.PERFORMANCE_SETTINGS -> PerformanceSettingsScreen(
+                    operationsRepository = productionOpsRepository,
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.ACCOUNT_SECURITY -> AccountSecurityScreen(
+                    securityRepository = platformSecurityRepository,
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.AI_COPILOT -> AiCopilotScreen(
+                    onBackClick = { currentTab = NavigationTab.MORE },
+                    onNavigateToTab = { tab -> currentTab = tab }
+                )
+
+                NavigationTab.PRIVACY_CONTROL -> PrivacyControlCenterScreen(
+                    studentProfile = studentProfile,
+                    securityRepository = platformSecurityRepository,
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.SECURITY_OPERATIONS -> SecurityOperationsCenterScreen(
+                    securityRepository = platformSecurityRepository,
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.DATA_NETWORK_HUB -> DataNetworkHubScreen(
+                    ingestionPipeline = realWorldIngestionPipeline,
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.INTELLIGENCE_EXPLORER -> MaharashtraIntelligenceExplorerScreen(
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.INTELLIGENCE_PREFERENCES -> IntelligencePreferencesScreen(
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.SAFETY_CENTER -> SafetyCenterScreen(
+                    repository = trustedRepository,
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.PLATFORM_ADMIN -> PlatformAdminDashboardScreen(
+                    repository = trustedRepository,
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.APPLICATION_MESSAGING -> ApplicationMessagingScreen(
+                    repository = trustedRepository,
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.TRUSTED_OPPORTUNITY_PREFERENCES -> OpportunityPreferencesScreen(
+                    onSavePreferences = { /* saved */ },
+                    onNavigateBack = { currentTab = NavigationTab.MORE }
+                )
+
+                NavigationTab.ORGANIZATIONS -> OrganizationExplorerScreen(
+                    organizations = organizations,
+                    onSelectOrganization = { selectedOrgProfile = it },
+                    onBack = { currentTab = NavigationTab.EXPLORE }
+                )
+
+                NavigationTab.ORGANIZATION_WORKSPACE -> OrganizationDashboardScreen(
+                    organization = activeOrganization,
+                    publishedOpportunities = opportunities.filter { it.source == activeOrganization.organizationName || it.source == activeOrganization.id },
+                    drafts = orgRepository.getDrafts(activeOrgId),
+                    applications = orgApplications,
+                    teamMembers = orgMembers,
+                    auditLogs = orgAuditLogs,
+                    onOpenPublisherWizard = { showOrgPublisherWizard = true },
+                    onOpenApplicationsInbox = { showOrgApplicationsInbox = true },
+                    onOpenTeamManagement = { showOrgTeamManagement = true },
+                    onSwitchToStudentMode = {
+                        AppModeManager.switchAccountRole(AccountRoleMode.STUDENT)
+                        currentTab = NavigationTab.FOR_YOU
+                    }
                 )
 
                 NavigationTab.UNIFIED_SEARCH -> UnifiedSearchScreen(
                     onDismiss = { currentTab = NavigationTab.OVERVIEW },
+                    onOpenDataNetworkHub = { currentTab = NavigationTab.DATA_NETWORK_HUB },
                     onSelectResult = { res ->
                         when (res.resultType) {
                             SearchResultType.GOVERNMENT_SCHOLARSHIP -> {
@@ -464,6 +539,7 @@ fun MainAppScreen(
 
                 NavigationTab.COLLEGES -> CollegeExplorerScreen(
                     colleges = colleges,
+                    studentProfile = studentProfile,
                     savedCollegeIds = savedCollegeIds,
                     onToggleSave = { id ->
                         savedCollegeIds = if (savedCollegeIds.contains(id)) savedCollegeIds - id else savedCollegeIds + id
@@ -580,7 +656,22 @@ fun MainAppScreen(
                 NavigationTab.PROFILE -> ProfileJourneyScreen(
                     profile = studentProfile,
                     onOpenOnboarding = { showOnboardingWizard = true },
-                    onUpdateProfile = { updated -> studentProfile = updated }
+                    onUpdateProfile = { updated ->
+                        studentProfile = updated
+                        repository.updateProfile(updated)
+                    },
+                    onSignOut = {
+                        coroutineScope.launch {
+                            authService.signOut()
+                        }
+                    },
+                    onDeleteAccount = {
+                        coroutineScope.launch {
+                            authService.deleteAccount(studentProfile.studentId)
+                            studentProfile = com.example.data.models.StudentProfile()
+                            repository.updateProfile(studentProfile)
+                        }
+                    }
                 )
             }
         }
@@ -595,10 +686,23 @@ fun MainAppScreen(
     }
 
     if (showOnboardingWizard) {
+        val isMandatory = studentProfile.name.isBlank() || 
+            studentProfile.name.contains("@") || 
+            studentProfile.name.startsWith("guest.", ignoreCase = true) ||
+            (authState is AuthState.Authenticated && (authState as AuthState.Authenticated).accountState == UserAccountState.AUTHENTICATED_NEW_USER)
         OnboardingWizardDialog(
             initialProfile = studentProfile,
+            isMandatory = isMandatory,
             onDismiss = { showOnboardingWizard = false },
-            onCompleteOnboarding = { updated -> studentProfile = updated }
+            onCompleteOnboarding = { updated ->
+                studentProfile = updated
+                repository.updateProfile(updated)
+                platformSecurityRepository.sessionManager.initializeSessionForUser(updated.studentId)
+                coroutineScope.launch {
+                    authService.completeOnboarding()
+                }
+                showOnboardingWizard = false
+            }
         )
     }
 
@@ -646,14 +750,22 @@ fun MainAppScreen(
     }
 
     selectedCollegeDetail?.let { col ->
-        CollegeDetailDialog(
-            college = col,
-            isSaved = savedCollegeIds.contains(col.id),
-            onToggleSave = { id ->
-                savedCollegeIds = if (savedCollegeIds.contains(id)) savedCollegeIds - id else savedCollegeIds + id
-            },
-            onDismiss = { selectedCollegeDetail = null }
-        )
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { selectedCollegeDetail = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                CollegeDetailScreen(
+                    college = col,
+                    studentProfile = studentProfile,
+                    isSaved = savedCollegeIds.contains(col.id),
+                    onToggleSave = { id ->
+                        savedCollegeIds = if (savedCollegeIds.contains(id)) savedCollegeIds - id else savedCollegeIds + id
+                    },
+                    onBackClick = { selectedCollegeDetail = null }
+                )
+            }
+        }
     }
 
     selectedOpportunityDetail?.let { opp ->
@@ -663,14 +775,213 @@ fun MainAppScreen(
             onToggleSave = { id ->
                 savedOpportunityIds = if (savedOpportunityIds.contains(id)) savedOpportunityIds - id else savedOpportunityIds + id
             },
-            onDismiss = { selectedOpportunityDetail = null }
+            onDismiss = { selectedOpportunityDetail = null },
+            onApplyConsent = { oppToApply ->
+                selectedOpportunityDetail = null
+                opportunityForConsentApply = oppToApply
+            },
+            onReport = { oppToReport ->
+                selectedOpportunityDetail = null
+                opportunityForReport = oppToReport
+            }
         )
     }
 
     compareCollegesList?.let { cols ->
-        CollegeCompareDialog(
-            colleges = cols,
-            onDismiss = { compareCollegesList = null }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { compareCollegesList = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                CollegeComparisonScreen(
+                    colleges = cols,
+                    onBackClick = { compareCollegesList = null },
+                    onSelectCollege = { selectedCollegeDetail = it },
+                    onRemoveCollege = { colToRemove ->
+                        val updated = cols.filter { it.id != colToRemove.id }
+                        compareCollegesList = if (updated.isEmpty()) null else updated
+                    }
+                )
+            }
+        }
+    }
+
+    // Phase 10 Dialogs & Sheets
+    if (showAccountModeSwitcher) {
+        AccountModeSwitcherDialog(
+            organizations = organizations,
+            activeOrganizationId = activeOrgId,
+            onSelectRole = { role, orgId ->
+                AppModeManager.switchAccountRole(role, orgId)
+                if (orgId != null) activeOrgId = orgId
+                if (role == AccountRoleMode.ORGANIZATION) {
+                    currentTab = NavigationTab.ORGANIZATION_WORKSPACE
+                }
+                showAccountModeSwitcher = false
+            },
+            onRegisterNewOrganization = {
+                showAccountModeSwitcher = false
+                showOrgOnboarding = true
+            },
+            onDismiss = { showAccountModeSwitcher = false }
+        )
+    }
+
+    if (showOrgPublisherWizard) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showOrgPublisherWizard = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                OrganizationOpportunityPublisherScreen(
+                    organization = activeOrganization,
+                    onPublishOpportunity = { newOpp ->
+                        opportunities = listOf(newOpp) + opportunities
+                        orgRepository.addAuditLog(activeOrgId, "OPPORTUNITY_PUBLISHED", "Published opportunity: ${newOpp.title}", "recruiter@org.in")
+                        orgAuditLogs = orgRepository.getAuditLogs(activeOrgId)
+                        showOrgPublisherWizard = false
+                    },
+                    onSaveDraft = { draft ->
+                        orgRepository.saveDraft(draft)
+                        showOrgPublisherWizard = false
+                    },
+                    onBack = { showOrgPublisherWizard = false }
+                )
+            }
+        }
+    }
+
+    if (showOrgApplicationsInbox) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showOrgApplicationsInbox = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                OrganizationApplicationInboxScreen(
+                    organization = activeOrganization,
+                    applications = orgApplications,
+                    onUpdateStatus = { appId, newStatus ->
+                        orgRepository.updateApplicationStatus(appId, newStatus)
+                        orgApplications = orgRepository.getApplications(activeOrgId)
+                    },
+                    onBack = { showOrgApplicationsInbox = false }
+                )
+            }
+        }
+    }
+
+    if (showOrgTeamManagement) {
+        TeamManagementDialog(
+            organization = activeOrganization,
+            teamMembers = orgMembers,
+            onInviteMember = { email, name, role ->
+                orgRepository.inviteMember(activeOrgId, email, name, role)
+                orgMembers = orgRepository.getMembers(activeOrgId)
+            },
+            onRemoveMember = { memberId ->
+                orgRepository.removeMember(memberId)
+                orgMembers = orgRepository.getMembers(activeOrgId)
+            },
+            onDismiss = { showOrgTeamManagement = false }
+        )
+    }
+
+    if (showOrgOnboarding) {
+        OrganizationOnboardingDialog(
+            onRegisterOrganization = { newOrg ->
+                orgRepository.registerOrganization(newOrg)
+                organizations = orgRepository.getOrganizations()
+                activeOrgId = newOrg.id
+                AppModeManager.switchAccountRole(AccountRoleMode.ORGANIZATION, newOrg.id)
+                currentTab = NavigationTab.ORGANIZATION_WORKSPACE
+            },
+            onDismiss = { showOrgOnboarding = false }
+        )
+    }
+
+    selectedOrgProfile?.let { org ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { selectedOrgProfile = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                OrganizationProfileScreen(
+                    organization = org,
+                    publishedOpportunities = opportunities.filter { it.source == org.organizationName || it.source == org.id },
+                    onSelectOpportunity = { opp ->
+                        selectedOrgProfile = null
+                        selectedOpportunityDetail = opp
+                    },
+                    onReportOrganization = {
+                        val dummyOpp = Opportunity(
+                            id = org.id,
+                            title = org.organizationName,
+                            category = "Organization Profile",
+                            source = org.organizationName,
+                            earnings = "N/A",
+                            timeCommitment = "N/A",
+                            location = org.city
+                        )
+                        opportunityForReport = dummyOpp
+                    },
+                    onBack = { selectedOrgProfile = null }
+                )
+            }
+        }
+    }
+
+    opportunityForConsentApply?.let { opp ->
+        ApplicationConsentDialog(
+            opportunity = opp,
+            studentProfile = studentProfile,
+            onConfirmApplication = { consent ->
+                // Add to student application journey
+                val newJourney = com.example.data.models.StudentApplicationJourney(
+                    id = consent.applicationId,
+                    studentId = studentProfile.studentId,
+                    opportunityId = opp.id,
+                    opportunityTitle = opp.title,
+                    opportunityType = com.example.data.models.JourneyCategory.INTERNSHIP,
+                    organizationName = opp.source ?: "Verified Publisher",
+                    status = com.example.data.models.ApplicationJourneyStatus.SUBMITTED,
+                    deadline = "In Review",
+                    completionPercentage = 100
+                )
+                studentJourneys = listOf(newJourney) + studentJourneys
+
+                // Record in organization applications
+                val newApp = com.example.data.models.OrganizationApplicationItem(
+                    id = consent.applicationId,
+                    opportunityId = opp.id,
+                    opportunityTitle = opp.title,
+                    organizationId = opp.source ?: activeOrgId,
+                    studentId = studentProfile.studentId,
+                    applicantName = if (consent.consentedName) studentProfile.name else "Anonymous Candidate",
+                    applicantEmail = if (consent.consentedEmail) studentProfile.email else "protected@student.in",
+                    applicantPhone = if (consent.consentedPhone) studentProfile.mobile else null,
+                    educationSummary = if (consent.consentedEducationSummary) "${studentProfile.currentCourse} • ${studentProfile.currentCollege}" else "Student, Maharashtra",
+                    studentDistrict = studentProfile.district,
+                    resumeTitle = if (consent.consentedResume) "Primary Profile Resume" else null,
+                    resumeSummary = if (consent.consentedResume) studentProfile.bio else null,
+                    sharedVaultDocumentNames = consent.consentedVaultDocumentIds,
+                    status = com.example.data.models.ApplicationJourneyStatus.SUBMITTED,
+                    matchPercentage = 88
+                )
+                orgRepository.submitApplication(newApp)
+                orgApplications = orgRepository.getApplications(activeOrgId)
+                opportunityForConsentApply = null
+            },
+            onDismiss = { opportunityForConsentApply = null }
+        )
+    }
+
+    opportunityForReport?.let { opp ->
+        ReportOpportunityDialog(
+            opportunity = opp,
+            onSubmitReport = { report ->
+                orgRepository.submitContentReport(report)
+            },
+            onDismiss = { opportunityForReport = null }
         )
     }
     }

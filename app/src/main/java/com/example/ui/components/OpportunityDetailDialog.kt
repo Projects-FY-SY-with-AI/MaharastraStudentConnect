@@ -29,7 +29,9 @@ fun OpportunityDetailDialog(
     opportunity: Opportunity,
     isSaved: Boolean,
     onToggleSave: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onApplyConsent: ((Opportunity) -> Unit)? = null,
+    onReport: ((Opportunity) -> Unit)? = null
 ) {
     var applied by remember { mutableStateOf(false) }
 
@@ -68,6 +70,15 @@ fun OpportunityDetailDialog(
                     }
 
                     Row {
+                        if (onReport != null) {
+                            IconButton(onClick = { onReport(opportunity) }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Flag,
+                                    contentDescription = "Report Listing",
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
                         IconButton(onClick = { onToggleSave(opportunity.id) }) {
                             Icon(
                                 imageVector = if (isSaved) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
@@ -156,11 +167,18 @@ fun OpportunityDetailDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Button(
-                    onClick = { applied = true },
+                    onClick = {
+                        if (onApplyConsent != null) {
+                            onApplyConsent(opportunity)
+                            onDismiss()
+                        } else {
+                            applied = true
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth().testTag("apply_opportunity_btn"),
                     colors = ButtonDefaults.buttonColors(containerColor = if (applied) MaterialTheme.colorScheme.tertiary else PrimaryBlue)
                 ) {
-                    Text(if (applied) "✓ Application Submitted to Organization" else "Apply with MSC Profile")
+                    Text(if (applied) "✓ Application Submitted to Organization" else "Apply with Verified Consent")
                 }
             }
         }

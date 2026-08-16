@@ -26,9 +26,64 @@ import com.example.data.local.entities.*
         CareerProfileEntity::class,
         StudentSkillEntity::class,
         StudentResumeEntity::class,
-        ApplicationPrivateNoteEntity::class
+        ApplicationPrivateNoteEntity::class,
+        CollegeEntity::class,
+        CollegeShortlistEntity::class,
+        CollegeResearchChecklistEntity::class,
+        CollegeStudentNoteEntity::class,
+        OrganizationEntity::class,
+        OrganizationMemberEntity::class,
+        OrganizationApplicationEntity::class,
+        OrganizationDraftEntity::class,
+        ContentReportEntity::class,
+        OrganizationAuditLogEntity::class,
+        OpportunityProvenanceEntity::class,
+        OpportunityVersionEntity::class,
+        OpportunityRiskEntity::class,
+        ApplicationConversationEntity::class,
+        ApplicationMessageEntity::class,
+        InterviewScheduleEntity::class,
+        SharedApplicationDocumentEntity::class,
+        StudentSafetyReportEntity::class,
+        BlockedOrganizationEntity::class,
+        ConnectorHealthEntity::class,
+        SecurityEventEntity::class,
+        ContentAppealEntity::class,
+        DistrictIntelligenceSnapshotEntity::class,
+        SkillDemandSnapshotEntity::class,
+        CareerTrendSnapshotEntity::class,
+        CareerActionPlanEntity::class,
+        StudentReadinessSnapshotEntity::class,
+        IntelligenceMetadataEntity::class,
+        StudentIntelligencePreferencesEntity::class,
+        CachedUnifiedSearchResultEntity::class,
+        CachedCanonicalEntityRecord::class,
+        DataIngestionAuditEntity::class,
+        ManualDataReviewEntity::class,
+        DataChangeHistoryEntity::class,
+        CachedConsentEntity::class,
+        UserSessionEntity::class,
+        SecurityAuditLogEntity::class,
+        SecurityIncidentEntity::class,
+        AccountDeletionRequestEntity::class,
+        DataExportRequestEntity::class,
+        PerformanceEventEntity::class,
+        ConnectorHealthEntityRecord::class,
+        SyncVersionEntity::class,
+        IdempotencyEntity::class,
+        CacheEntryEntity::class,
+        AiConversationEntity::class,
+        AiMessageEntity::class,
+        AiMemoryItemEntity::class,
+        AiContextAuditEntity::class,
+        AiUsageMetricEntity::class,
+        AiProviderHealthEntity::class,
+        AiBriefingEntity::class,
+        AiActionPlanEntity::class,
+        AiResponseCacheEntity::class,
+        AiPrivacyConsentEntity::class
     ],
-    version = 2,
+    version = 10,
     exportSchema = false
 )
 abstract class MaharashtraStudentDatabase : RoomDatabase() {
@@ -48,6 +103,46 @@ abstract class MaharashtraStudentDatabase : RoomDatabase() {
     abstract fun studentCareerProfileDao(): StudentCareerProfileDao
     abstract fun resumeProfileDao(): ResumeProfileDao
     abstract fun applicationNoteDao(): ApplicationNoteDao
+    abstract fun collegeDao(): CollegeDao
+    abstract fun collegeShortlistDao(): CollegeShortlistDao
+    abstract fun collegeResearchChecklistDao(): CollegeResearchChecklistDao
+    abstract fun collegeNoteDao(): CollegeNoteDao
+    abstract fun organizationDao(): OrganizationDao
+    abstract fun organizationMemberDao(): OrganizationMemberDao
+    abstract fun organizationApplicationDao(): OrganizationApplicationDao
+    abstract fun organizationDraftDao(): OrganizationDraftDao
+    abstract fun contentReportDao(): ContentReportDao
+    abstract fun organizationAuditLogDao(): OrganizationAuditLogDao
+    abstract fun opportunityProvenanceDao(): OpportunityProvenanceDao
+    abstract fun opportunityVersionDao(): OpportunityVersionDao
+    abstract fun opportunityRiskDao(): OpportunityRiskDao
+    abstract fun applicationConversationDao(): ApplicationConversationDao
+    abstract fun interviewScheduleDao(): InterviewScheduleDao
+    abstract fun safetyCenterDao(): SafetyCenterDao
+    abstract fun adminModerationDao(): AdminModerationDao
+    abstract fun districtIntelligenceDao(): DistrictIntelligenceDao
+    abstract fun skillDemandDao(): SkillDemandDao
+    abstract fun careerTrendDao(): CareerTrendDao
+    abstract fun careerActionPlanDao(): CareerActionPlanDao
+    abstract fun studentReadinessSnapshotDao(): StudentReadinessSnapshotDao
+    abstract fun intelligenceMetadataDao(): IntelligenceMetadataDao
+    abstract fun studentIntelligencePreferencesDao(): StudentIntelligencePreferencesDao
+    abstract fun phase13Dao(): Phase13Dao
+    abstract fun phase14SecurityDao(): Phase14SecurityDao
+    abstract fun phase15PerformanceDao(): Phase15PerformanceDao
+    abstract fun aiConversationDao(): AiConversationDao
+    abstract fun aiMessageDao(): AiMessageDao
+    abstract fun aiMemoryDao(): AiMemoryDao
+    abstract fun aiAuditDao(): AiAuditDao
+    abstract fun aiMetricsDao(): AiMetricsDao
+    abstract fun aiProviderHealthDao(): AiProviderHealthDao
+    abstract fun aiBriefingDao(): AiBriefingDao
+    fun proactiveBriefingDao(): ProactiveBriefingDao = aiBriefingDao()
+    abstract fun aiActionPlanDao(): AiActionPlanDao
+    fun studentActionPlanDao(): StudentActionPlanDao = aiActionPlanDao()
+    abstract fun aiCacheDao(): AiCacheDao
+    abstract fun aiPrivacyConsentDao(): AiPrivacyConsentDao
+    fun privacyConsentDao(): PrivacyConsentDao = aiPrivacyConsentDao()
 
     /**
      * Security helper method to wipe all user-scoped private data on logout
@@ -57,6 +152,11 @@ abstract class MaharashtraStudentDatabase : RoomDatabase() {
         savedOpportunityDao().clearUserSavedItems(studentId)
         pendingActionDao().clearUserPendingActions(studentId)
         searchHistoryDao().clearSearchHistory()
+        collegeShortlistDao().clearUserShortlists(studentId)
+        collegeResearchChecklistDao().clearUserChecklists(studentId)
+        collegeNoteDao().clearUserNotes(studentId)
+        phase14SecurityDao().clearUserConsents(studentId)
+        phase14SecurityDao().clearUserSessions(studentId)
     }
 
     companion object {

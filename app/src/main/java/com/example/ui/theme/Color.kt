@@ -36,6 +36,12 @@ val EmeraldGreen = AccentGreen
 val VerifiedGreen = AccentGreen
 val DarkSurfaceColor = SophisticatedDarkCard
 val DarkBorderColor = BorderDark
+val CardBackgroundDark = SophisticatedDarkCard
 val TextWhite = TextPrimaryDark
 val LightGrayText = TextSecondaryDark
+val TextMuted = TextMutedDark
+
+val ModernAccentBlue = SophisticatedBlueLight
+val ModernSuccessGreen = AccentGreen
+val ModernWarmAccent = AccentSaffron
 
